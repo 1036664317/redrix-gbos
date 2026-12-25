@@ -74,7 +74,7 @@ KPART_ARG=()
 if [[ "$SKIP_TRAMPOLINE" -eq 0 ]]; then
   if [[ -f "$ROOT_DIR/out/kernel_build/linux-6.6.68/.config" ]]; then
     bash "$ROOT_DIR/scripts/build_kexec_trampoline.sh"
-    (cd "$ROOT_DIR/out/kernel_build/linux-6.6.68" && make -j"$(nproc)" bzImage)
+    (cd "$ROOT_DIR/out/kernel_build/linux-6.6.68" && make -j"$(nproc)" CC="gcc -std=gnu11" HOSTCC="gcc -std=gnu11" KCFLAGS="-Wno-error" bzImage)
     bash "$ROOT_DIR/scripts/build_kexec_trampoline.sh" --kernel "$ROOT_DIR/out/kernel_build/linux-6.6.68/arch/x86/boot/bzImage"
   else
     bash "$ROOT_DIR/scripts/build_trampoline_kernel_auto.sh"

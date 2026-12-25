@@ -122,9 +122,11 @@ $SC --disable CONFIG_BT
 make olddefconfig
 
 echo "=== [4/4] Compiling bzImage (-j$(nproc)) and signing with vbutil_kernel ==="
-if ! make -j"$(nproc)" KCFLAGS="-Wno-error" bzImage; then
+# GCC 15+ defaults to -std=gnu23 where bool/false are keywords; force -std=gnu11 for all targets (incl. realmode/boot)
+KMAKE_ARGS=(CC="gcc -std=gnu11" HOSTCC="gcc -std=gnu11" KCFLAGS="-Wno-error")
+if ! make -j"$(nproc)" "${KMAKE_ARGS[@]}" bzImage; then
   echo "[WARN] Parallel build failed; re-running single-threaded to print exact error:"
-  make -j1 KCFLAGS="-Wno-error" bzImage
+  make -j1 "${KMAKE_ARGS[@]}" bzImage
 fi
 
 BZIMAGE="${SRC_DIR}/arch/x86/boot/bzImage"
