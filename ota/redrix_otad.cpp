@@ -1049,12 +1049,12 @@ static void handle_client(int cfd) {
             std::lock_guard<std::mutex> lk(g_state.mu);
             busy = g_state.busy;
         }
-        if (busy) {
+        if (busy || g_active_conns.load() > 1) {
             send_http(cfd, 409, "Conflict", "application/json",
                       "{\"ok\":false,\"error\":\"OTA operation in progress\"}");
         } else {
             send_http(cfd, 200, "OK", "application/json", "{\"ok\":true,\"exiting\":true}");
-            LOGI("Shutdown requested by Updater App, exiting cleanly (0 background footprint).");
+            LOGI("Shutdown requested by Updater App, draining active connections before exit.");
             g_shutdown_requested.store(true);
         }
     } else {
@@ -1095,20 +1095,24 @@ int main() {
     g_last_activity.store(monotonic_sec());
     LOGI("redrix_otad (on-demand) listening on http://127.0.0.1:%d/ (idle exit %ds)",
          kListenPort, kIdleTimeoutSec);
-    while (!g_shutdown_requested.load()) {
-        fd_set rfds;
-        FD_ZERO(&rfds);
-        FD_SET(sfd, &rfds);
-        struct timeval tv{2, 0};
-        int r = select(sfd + 1, &rfds, nullptr, nullptr, &tv);
-        if (r > 0 && FD_ISSET(sfd, &rfds)) {
-            struct sockaddr_in peer{};
-            socklen_t plen = sizeof(peer);
-            int cfd = accept(sfd, (struct sockaddr*)&peer, &plen);
-            if (cfd >= 0) {
-                g_last_activity.store(monotonic_sec());
-                std::thread(handle_client, cfd).detach();
+    while (true) {
+        if (!g_shutdown_requested.load()) {
+            fd_set rfds;
+            FD_ZERO(&rfds);
+            FD_SET(sfd, &rfds);
+            struct timeval tv{0, 500 * 1000};
+            int r = select(sfd + 1, &rfds, nullptr, nullptr, &tv);
+            if (r > 0 && FD_ISSET(sfd, &rfds)) {
+                struct sockaddr_in peer{};
+                socklen_t plen = sizeof(peer);
+                int cfd = accept(sfd, (struct sockaddr*)&peer, &plen);
+                if (cfd >= 0) {
+                    g_last_activity.store(monotonic_sec());
+                    std::thread(handle_client, cfd).detach();
+                }
             }
+        } else {
+            usleep(100 * 1000);
         }
         bool busy = false;
         {
@@ -1116,7 +1120,10 @@ int main() {
             busy = g_state.busy;
         }
         if (!busy && g_active_conns.load() == 0) {
-            if (g_shutdown_requested.load()) break;
+            if (g_shutdown_requested.load()) {
+                LOGI("All connections drained, exiting cleanly (0 background footprint).");
+                break;
+            }
             if (monotonic_sec() - g_last_activity.load() >= kIdleTimeoutSec) {
                 LOGI("Idle timeout (%ds) reached, exiting cleanly.", kIdleTimeoutSec);
                 break;
@@ -1124,6 +1131,5 @@ int main() {
         }
     }
     close(sfd);
-    usleep(150 * 1000);
     return 0;
 }
