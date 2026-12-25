@@ -47,11 +47,13 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Install build dependencies
+      - name: Free runner disk space & install build dependencies
         run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
+          df -h /
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison flex libssl-dev libelf-dev dwarves \
+            bc bison flex libssl-dev libelf-dev dwarves cpio xz-utils gawk kmod \
             busybox-static kexec-tools gdisk util-linux \
             vboot-kernel-utils erofs-utils attr zip unzip curl python3
 

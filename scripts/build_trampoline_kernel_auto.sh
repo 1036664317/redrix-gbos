@@ -109,14 +109,23 @@ $SC --enable CONFIG_HID
 $SC --enable CONFIG_HID_GENERIC
 $SC --enable CONFIG_USB_HID
 
-# Speed up build
+# Speed up build & avoid GCC version -Werror / BTF issues on GitHub Actions
+$SC --disable CONFIG_WERROR
 $SC --disable CONFIG_DEBUG_INFO
+$SC --disable CONFIG_DEBUG_INFO_BTF
 $SC --disable CONFIG_MODULE_SIG
+$SC --disable CONFIG_SOUND
+$SC --disable CONFIG_WIRELESS
+$SC --disable CONFIG_WLAN
+$SC --disable CONFIG_BT
 
 make olddefconfig
 
 echo "=== [4/4] Compiling bzImage (-j$(nproc)) and signing with vbutil_kernel ==="
-make -j"$(nproc)" bzImage
+if ! make -j"$(nproc)" KCFLAGS="-Wno-error" bzImage; then
+  echo "[WARN] Parallel build failed; re-running single-threaded to print exact error:"
+  make -j1 KCFLAGS="-Wno-error" bzImage
+fi
 
 BZIMAGE="${SRC_DIR}/arch/x86/boot/bzImage"
 if [[ ! -f "$BZIMAGE" ]]; then
