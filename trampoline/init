@@ -29,41 +29,52 @@ drop_shell() {
   exec /bin/sh
 }
 
-echo "[INFO] Press any key within 3s for rescue shell, otherwise auto-booting..."
-if read -r -t 3 -n 1 _key 2>/dev/null; then
+echo "[INFO] Press any key within 1s for rescue shell, otherwise auto-booting..."
+if read -r -t 1 -n 1 _key 2>/dev/null; then
   drop_shell
 fi
 
 mkdir -p /mnt/boot
 
 BOOT_DEV=""
-echo "[INFO] Searching for partition with label GBOS_BOOT..."
-for i in 1 2 3 4 5 6 7 8 9 10; do
-  if command -v blkid >/dev/null 2>&1; then
-    BOOT_DEV="$(blkid -L GBOS_BOOT 2>/dev/null || true)"
-  fi
-  if [ -n "$BOOT_DEV" ] && [ -b "$BOOT_DEV" ]; then
-    break
-  fi
-  # Fallback: scan common p5/p2 partitions for gbos_kernel
-  for dev in /dev/sd[a-z]5 /dev/nvme[0-9]n[0-9]p5 /dev/mmcblk[0-9]p5 /dev/sd[a-z]2 /dev/nvme[0-9]n[0-9]p2 /dev/mmcblk[0-9]p2; do
-    if [ -b "$dev" ]; then
-      if mount -o ro "$dev" /mnt/boot 2>/dev/null; then
-        if [ -f /mnt/boot/gbos_kernel ]; then
-          BOOT_DEV="$dev"
-          umount /mnt/boot 2>/dev/null || true
-          break
-        fi
-        umount /mnt/boot 2>/dev/null || true
-      fi
+# Fast-path: check internal NVMe p5 directly first (avoids scanning 31 partitions via blkid)
+if [ -b /dev/nvme0n1p5 ]; then
+  if mount -o ro /dev/nvme0n1p5 /mnt/boot 2>/dev/null; then
+    if [ -f /mnt/boot/gbos_kernel ]; then
+      BOOT_DEV="/dev/nvme0n1p5"
     fi
-  done
-  if [ -n "$BOOT_DEV" ]; then
-    break
+    umount /mnt/boot 2>/dev/null || true
   fi
-  echo "  waiting for block devices ($i/10)..."
-  sleep 1
-done
+fi
+
+if [ -z "$BOOT_DEV" ]; then
+  echo "[INFO] Searching for partition with label GBOS_BOOT..."
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    if command -v blkid >/dev/null 2>&1; then
+      BOOT_DEV="$(blkid -L GBOS_BOOT 2>/dev/null || true)"
+    fi
+    if [ -n "$BOOT_DEV" ] && [ -b "$BOOT_DEV" ]; then
+      break
+    fi
+    for dev in /dev/nvme[0-9]n[0-9]p5 /dev/sd[a-z]5 /dev/mmcblk[0-9]p5 /dev/sd[a-z]2 /dev/nvme[0-9]n[0-9]p2; do
+      if [ -b "$dev" ]; then
+        if mount -o ro "$dev" /mnt/boot 2>/dev/null; then
+          if [ -f /mnt/boot/gbos_kernel ]; then
+            BOOT_DEV="$dev"
+            umount /mnt/boot 2>/dev/null || true
+            break
+          fi
+          umount /mnt/boot 2>/dev/null || true
+        fi
+      fi
+    done
+    if [ -n "$BOOT_DEV" ]; then
+      break
+    fi
+    echo "  waiting for block devices ($i/10)..."
+    sleep 1
+  done
+fi
 
 if [ -z "$BOOT_DEV" ]; then
   echo "[ERROR] Partition labeled GBOS_BOOT not found!"

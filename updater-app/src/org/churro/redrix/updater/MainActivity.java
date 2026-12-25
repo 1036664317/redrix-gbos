@@ -36,6 +36,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.Proxy;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -398,9 +399,11 @@ public class MainActivity extends Activity {
                 JSONObject d = new JSONObject(body);
                 ui.post(() -> applyStatusJson(d));
             } catch (Exception e) {
+                android.util.Log.e("RedrixUpdater", "refreshDaemonStatus failed", e);
+                final String err = e.getClass().getSimpleName() + ": " + e.getMessage();
                 ui.post(() -> {
                     if (!transferring) {
-                        tvDaemonState.setText("状态：未连接到 redrix_otad (127.0.0.1:18080) — 请确认已完成 OTA 引导安装");
+                        tvDaemonState.setText("状态：未连接到 redrix_otad (127.0.0.1:18080) [" + err + "]");
                         tvDaemonState.setTextColor(0xFFEF4444);
                     }
                 });
@@ -751,7 +754,7 @@ public class MainActivity extends Activity {
     }
 
     private HttpURLConnection openStageConnection(long contentLength) throws Exception {
-        HttpURLConnection dst = (HttpURLConnection) new URL(DAEMON_BASE + "/api/stage").openConnection();
+        HttpURLConnection dst = (HttpURLConnection) new URL(DAEMON_BASE + "/api/stage").openConnection(Proxy.NO_PROXY);
         dst.setRequestMethod("POST");
         dst.setDoOutput(true);
         dst.setConnectTimeout(10000);
@@ -882,7 +885,9 @@ public class MainActivity extends Activity {
     }
 
     private static String httpGetString(String urlStr, int timeoutMs) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
+        URL u = new URL(urlStr);
+        boolean isLocal = "127.0.0.1".equals(u.getHost()) || "localhost".equals(u.getHost());
+        HttpURLConnection c = (HttpURLConnection) (isLocal ? u.openConnection(Proxy.NO_PROXY) : u.openConnection());
         c.setConnectTimeout(timeoutMs);
         c.setReadTimeout(timeoutMs);
         c.setRequestProperty("User-Agent", "RedrixUpdater/1.0");
@@ -901,7 +906,9 @@ public class MainActivity extends Activity {
     }
 
     private static String httpPostEmpty(String urlStr) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
+        URL u = new URL(urlStr);
+        boolean isLocal = "127.0.0.1".equals(u.getHost()) || "localhost".equals(u.getHost());
+        HttpURLConnection c = (HttpURLConnection) (isLocal ? u.openConnection(Proxy.NO_PROXY) : u.openConnection());
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.setConnectTimeout(8000);
