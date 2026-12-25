@@ -13,24 +13,44 @@ mount -t sysfs none /sys
 mount -t devtmpfs none /dev 2>/dev/null || mount -t tmpfs none /dev
 mkdir -p /tmp
 mount -t tmpfs -o size=6G none /tmp 2>/dev/null || mount -t tmpfs none /tmp 2>/dev/null || true
+
+# Silent seamless boot by default:
+# Keep fbcon in deferred-takeover mode (zero boot text / zero cursor flash) until
+# rescue shell, OTA update, or an error explicitly wakes /dev/console.
+CONSOLE_AWAKE=0
+BOOT_LOG="/tmp/boot.log"
+: > "$BOOT_LOG"
 if [ -c /dev/console ]; then
-  exec </dev/console >/dev/console 2>&1
+  exec </dev/console >>"$BOOT_LOG" 2>&1
+else
+  exec >>"$BOOT_LOG" 2>&1
 fi
 
-echo ""
-echo "======================================================"
-echo "  HP Elite Dragonfly (redrix) -> Googlebook OS Loader"
-echo "======================================================"
-echo ""
+wake_console() {
+  if [ "$CONSOLE_AWAKE" -eq 0 ] && [ -c /dev/console ]; then
+    exec </dev/console >/dev/console 2>&1
+    CONSOLE_AWAKE=1
+  fi
+}
 
 drop_shell() {
-  echo ""
+  wake_console
+  echo 4 > /proc/sys/kernel/printk 2>/dev/null || true
+  printf '\033[?25h\n'
+  echo "======================================================"
+  echo "  HP Elite Dragonfly (redrix) -> Rescue Shell"
+  echo "======================================================"
+  if [ -s "$BOOT_LOG" ]; then
+    echo "--- Recent boot log ---"
+    tail -n 25 "$BOOT_LOG"
+    echo "-----------------------"
+  fi
   echo "[RESCUE] Dropping to BusyBox shell (try: lsblk, blkid, dmesg, ls /mnt/boot)"
   exec /bin/sh
 }
 
-echo "[INFO] Press any key within 1s for rescue shell, otherwise auto-booting..."
-if read -r -t 1 -n 1 _key 2>/dev/null; then
+# Brief silent 0.5s window: press Space / Esc / any key to enter Rescue Shell
+if IFS= read -r -s -t 0.5 -n 1 _key 2>/dev/null; then
   drop_shell
 fi
 
@@ -156,6 +176,27 @@ ota_lookup_super_part() {
   esac
 }
 
+ota_progress() {
+  # $1=percent(0..100) $2=status text
+  _pct="$1"
+  _msg="$2"
+  [ "$_pct" -lt 0 ] 2>/dev/null && _pct=0
+  [ "$_pct" -gt 100 ] 2>/dev/null && _pct=100
+  _w=32
+  _fill=$(( (_pct * _w) / 100 ))
+  _bar=""
+  _i=0
+  while [ "$_i" -lt "$_w" ]; do
+    if [ "$_i" -lt "$_fill" ]; then
+      _bar="${_bar}#"
+    else
+      _bar="${_bar}-"
+    fi
+    _i=$((_i + 1))
+  done
+  printf "  [%s] %3d%%  %s\n" "$_bar" "$_pct" "$_msg"
+}
+
 ota_hash_range() {
   # $1=dev $2=byte_offset $3=byte_len
   dd if="$1" bs=1048576 skip="$2" count="$3" iflag=skip_bytes,count_bytes,fullblock 2>/dev/null \
@@ -180,6 +221,10 @@ apply_staged_ota() {
     return 0
   fi
 
+  # Wake framebuffer console with clean update UI
+  wake_console
+  printf '\033[2J\033[H\033[?25l'
+
   OTA_BUILD_ID="$(awk -F= '$1=="BUILD_ID"{sub(/^[^=]*=/,""); print; exit}' /tmp/ota_hdr.txt)"
   OTA_DESC="$(awk -F= '$1=="DESCRIPTION"{sub(/^[^=]*=/,""); print; exit}' /tmp/ota_hdr.txt)"
   OTA_TARGET="$(awk -F= '$1=="TARGET_DEVICE"{sub(/^[^=]*=/,""); print; exit}' /tmp/ota_hdr.txt)"
@@ -188,33 +233,32 @@ apply_staged_ota() {
   OTA_COUNT="$(awk -F= '$1=="ENTRY_COUNT"{sub(/^[^=]*=/,""); print; exit}' /tmp/ota_hdr.txt)"
 
   echo ""
-  echo "======================================================"
-  echo "  Googlebook OS Lossless OTA Updater (redrix)"
-  echo "======================================================"
-  echo "  Build   : ${OTA_BUILD_ID:-unknown}"
-  echo "  Desc    : ${OTA_DESC:-none}"
-  echo "  Device  : ${OTA_TARGET:-unknown}"
-  echo "  Payload : ${OTA_TOTAL:-0} bytes (${OTA_COUNT:-0} entries)"
-  echo "======================================================"
+  echo "  ============================================================"
+  echo "    Googlebook OS System Update (redrix)"
+  echo "  ============================================================"
+  echo "    Build   : ${OTA_BUILD_ID:-unknown}"
+  echo "    Details : ${OTA_DESC:-none}"
+  echo "    Payload : $(( ${OTA_TOTAL:-0} / 1048576 )) MiB (${OTA_COUNT:-0} entries, userdata preserved)"
+  echo "  ------------------------------------------------------------"
   echo ""
 
   # Basic header sanity checks
   if [ "$OTA_TARGET" != "redrix" ]; then
-    echo "[OTA ERROR] Target device mismatch: $OTA_TARGET (expected redrix). Aborting."
+    echo "  [OTA ERROR] Target device mismatch: $OTA_TARGET (expected redrix). Aborting."
     ota_clear_header
     ota_write_status "FAIL_TARGET" "$OTA_BUILD_ID" "Target mismatch: $OTA_TARGET"
     rm -f /tmp/ota_hdr.txt
     return 0
   fi
   if [ -z "$OTA_TOTAL" ] || [ "$OTA_TOTAL" -le 0 ] || [ "$((OTA_TOTAL + 4096))" -gt "$OTA_STAGE_MAX" ]; then
-    echo "[OTA ERROR] Invalid payload size: $OTA_TOTAL. Aborting."
+    echo "  [OTA ERROR] Invalid payload size: $OTA_TOTAL. Aborting."
     ota_clear_header
     ota_write_status "FAIL_SIZE" "$OTA_BUILD_ID" "Invalid payload size: $OTA_TOTAL"
     rm -f /tmp/ota_hdr.txt
     return 0
   fi
   if [ -z "$OTA_COUNT" ] || [ "$OTA_COUNT" -le 0 ] || [ "$OTA_COUNT" -gt 16 ]; then
-    echo "[OTA ERROR] Invalid entry count: $OTA_COUNT. Aborting."
+    echo "  [OTA ERROR] Invalid entry count: $OTA_COUNT. Aborting."
     ota_clear_header
     ota_write_status "FAIL_COUNT" "$OTA_BUILD_ID" "Invalid entry count: $OTA_COUNT"
     rm -f /tmp/ota_hdr.txt
@@ -222,23 +266,22 @@ apply_staged_ota() {
   fi
 
   # Step 1: Verify full staged payload SHA-256 BEFORE modifying any partition!
-  echo "[OTA 1/3] Verifying staged payload SHA-256 ($((OTA_TOTAL / 1048576)) MiB)..."
+  ota_progress 5 "Verifying update package SHA-256 ($((OTA_TOTAL / 1048576)) MiB)..."
   GOT_SHA="$(ota_hash_range "$SUPER_DEV" "$((OTA_STAGE_OFF + 4096))" "$OTA_TOTAL")"
   if [ "$GOT_SHA" != "$OTA_SHA" ]; then
-    echo "[OTA ERROR] Payload SHA-256 mismatch!"
-    echo "  Expected: $OTA_SHA"
-    echo "  Actual  : $GOT_SHA"
-    echo "[OTA] No partitions were modified. Clearing bad staging header..."
+    echo "  [OTA ERROR] Payload SHA-256 mismatch!"
+    echo "    Expected: $OTA_SHA"
+    echo "    Actual  : $GOT_SHA"
+    echo "  [OTA] No partitions were modified. Clearing bad staging header..."
     ota_clear_header
     ota_write_status "FAIL_VERIFY" "$OTA_BUILD_ID" "SHA-256 mismatch before flash"
     rm -f /tmp/ota_hdr.txt
     sleep 3
     return 0
   fi
-  echo "[OTA 1/3] Payload SHA-256 VERIFIED OK!"
+  ota_progress 15 "Package verified OK"
 
-  # Step 2: Apply each entry
-  echo "[OTA 2/3] Applying $OTA_COUNT update entries (userdata untouched)..."
+  # Step 2: Apply each entry (15% .. 95%)
   APPLIED=""
   IDX=0
   OTA_FAIL=""
@@ -254,7 +297,10 @@ apply_staged_ota() {
 $LINE
 EOF
     ABS_OFF=$((OTA_STAGE_OFF + E_OFF))
-    echo "  [$((IDX + 1))/$OTA_COUNT] ${E_TYPE}: ${E_NAME} (${E_COMP}, $((E_RSZ / 1024)) KiB)..."
+    P_START=$(( 15 + (IDX * 80) / OTA_COUNT ))
+    P_END=$(( 15 + ((IDX + 1) * 80) / OTA_COUNT ))
+    P_MID=$(( (P_START + P_END) / 2 ))
+    ota_progress "$P_START" "[$((IDX + 1))/$OTA_COUNT] Installing ${E_NAME} (${E_TYPE})..."
 
     if [ "$E_OFF" -lt 4096 ] || [ "$((E_OFF + E_DSZ))" -gt "$((OTA_TOTAL + 4096))" ]; then
       OTA_FAIL="Entry $E_NAME offset out of bounds"
@@ -301,13 +347,13 @@ EOF
           break
         fi
         sync
-        echo "      Verifying $E_NAME readback SHA-256..."
+        ota_progress "$P_MID" "Verifying ${E_NAME} readback SHA-256..."
         RB_SHA="$(ota_hash_range "$SUPER_DEV" "$T_OFF" "$E_RSZ")"
         if [ "$RB_SHA" != "$E_RSHA" ]; then
           OTA_FAIL="$E_NAME readback SHA-256 mismatch ($RB_SHA != $E_RSHA)"
           break
         fi
-        echo "      $E_NAME OK!"
+        ota_progress "$P_END" "${E_NAME} updated OK"
         APPLIED="${APPLIED}${E_NAME},"
         ;;
 
@@ -346,7 +392,9 @@ EOF
           OTA_FAIL="super_hpatch $E_NAME range out of safe super bounds"
           break
         fi
-        echo "      [Delta 1/4] Reading & verifying current $E_NAME ($((SRC_SIZE / 1048576)) MiB)..."
+        P_Q1=$(( P_START + (P_END - P_START) / 4 ))
+        P_Q3=$(( P_START + ((P_END - P_START) * 3) / 4 ))
+        ota_progress "$P_Q1" "Verifying current ${E_NAME} baseline ($((SRC_SIZE / 1048576)) MiB)..."
         dd if="$SUPER_DEV" bs=1048576 skip="$T_OFF" count="$SRC_SIZE" iflag=skip_bytes,count_bytes,fullblock 2>/dev/null > /tmp/ota_old.img
         GOT_SRC_SHA="$(sha256sum /tmp/ota_old.img | awk '{print $1}')"
         if [ "$GOT_SRC_SHA" != "$SRC_SHA" ]; then
@@ -354,7 +402,6 @@ EOF
           OTA_FAIL="super_hpatch $E_NAME base mismatch (current partition differs; use full OTA)"
           break
         fi
-        echo "      [Delta 2/4] Extracting HDiffPatch delta ($((E_DSZ / 1024)) KiB)..."
         if [ "$E_COMP" = "gzip" ]; then
           dd if="$SUPER_DEV" bs=1048576 skip="$ABS_OFF" count="$E_DSZ" iflag=skip_bytes,count_bytes,fullblock 2>/dev/null \
             | gzip -dc > /tmp/ota_patch.hdiff
@@ -366,8 +413,8 @@ EOF
           OTA_FAIL="Unsupported compression $E_COMP for super_hpatch"
           break
         fi
-        echo "      [Delta 3/4] Reconstructing $E_NAME in RAM via hpatchz..."
-        if ! hpatchz -f -s-64m /tmp/ota_old.img /tmp/ota_patch.hdiff /tmp/ota_new.img; then
+        ota_progress "$P_MID" "Reconstructing ${E_NAME} delta ($((E_DSZ / 1024)) KiB) in RAM..."
+        if ! hpatchz -f -s-64m /tmp/ota_old.img /tmp/ota_patch.hdiff /tmp/ota_new.img >/dev/null 2>&1; then
           rm -f /tmp/ota_old.img /tmp/ota_patch.hdiff /tmp/ota_new.img
           OTA_FAIL="hpatchz failed for $E_NAME"
           break
@@ -380,7 +427,7 @@ EOF
           OTA_FAIL="super_hpatch $E_NAME reconstructed SHA-256/size mismatch (no flash done)"
           break
         fi
-        echo "      [Delta 4/4] Flashing verified $E_NAME ($((E_RSZ / 1048576)) MiB) & readback check..."
+        ota_progress "$P_Q3" "Flashing & verifying ${E_NAME} ($((E_RSZ / 1048576)) MiB)..."
         T_BLK=$((T_OFF / 4096))
         dd if=/tmp/ota_new.img of="$SUPER_DEV" bs=4096 seek="$T_BLK" conv=notrunc 2>/dev/null
         rm -f /tmp/ota_new.img
@@ -390,7 +437,7 @@ EOF
           OTA_FAIL="super_hpatch $E_NAME readback SHA-256 mismatch"
           break
         fi
-        echo "      $E_NAME (delta) OK!"
+        ota_progress "$P_END" "${E_NAME} (delta) updated OK"
         APPLIED="${APPLIED}${E_NAME}(delta),"
         ;;
 
@@ -425,7 +472,7 @@ EOF
           OTA_FAIL="super_lp_hdr readback mismatch"
           break
         fi
-        echo "      super_lp_hdr (LP metadata) OK!"
+        ota_progress "$P_END" "super_lp_hdr (LP metadata) OK"
         APPLIED="${APPLIED}lp_metadata,"
         ;;
 
@@ -471,7 +518,7 @@ EOF
         mv -f "$TMP_DST" "/mnt/boot/${E_NAME}"
         sync
         mount -o remount,ro /mnt/boot 2>/dev/null || true
-        echo "      boot_file $E_NAME OK!"
+        ota_progress "$P_END" "boot_file ${E_NAME} OK"
         APPLIED="${APPLIED}${E_NAME},"
         ;;
 
@@ -507,7 +554,7 @@ EOF
           OTA_FAIL="kpart readback mismatch"
           break
         fi
-        echo "      kpart ($KERN_DEV) OK!"
+        ota_progress "$P_END" "trampoline.kpart updated OK"
         OTA_NEED_REBOOT=1
         APPLIED="${APPLIED}trampoline.kpart,"
         ;;
@@ -522,33 +569,37 @@ EOF
   done
 
   # Step 3: Always clear staging header so we never bootloop
-  echo "[OTA 3/3] Clearing staging header and recording status..."
+  ota_progress 98 "Finalizing update and clearing staging header..."
   ota_clear_header
   rm -f /tmp/ota_hdr.txt
 
   if [ -n "$OTA_FAIL" ]; then
-    echo ""
-    echo "[OTA FAILED] $OTA_FAIL"
+    printf '\033[?25h\n'
+    echo "  [OTA FAILED] $OTA_FAIL"
     ota_write_status "FAIL_APPLY" "$OTA_BUILD_ID" "$OTA_FAIL"
     sleep 4
     return 0
   fi
 
+  ota_progress 100 "Update complete! (${APPLIED%,})"
   echo ""
-  echo "======================================================"
-  echo "  OTA SUCCESS! Applied: ${APPLIED%,}"
-  echo "  Build: $OTA_BUILD_ID (userdata preserved)"
-  echo "======================================================"
+  echo "  ============================================================"
+  echo "    OTA SUCCESS — Build: $OTA_BUILD_ID (userdata preserved)"
+  echo "  ============================================================"
   echo ""
   ota_write_status "OK" "$OTA_BUILD_ID" "Applied: ${APPLIED%,}"
-  sleep 2
+  sleep 1
 
   if [ "$OTA_NEED_REBOOT" -eq 1 ]; then
-    echo "[OTA] Trampoline updated, rebooting cleanly..."
+    echo "  Rebooting into updated loader..."
     umount /mnt/boot 2>/dev/null || true
     sync
     reboot -f
   fi
+
+  # Return stdout to boot log so kexec handoff prints no noisy debug lines below OTA UI
+  exec >>"$BOOT_LOG" 2>&1
+  CONSOLE_AWAKE=0
 }
 
 if ! mount -o ro "$BOOT_DEV" /mnt/boot; then

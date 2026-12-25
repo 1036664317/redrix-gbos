@@ -51,7 +51,7 @@ fi
 cp "$BUSYBOX_BIN" "$STAGE_DIR/bin/busybox"
 chmod +x "$STAGE_DIR/bin/busybox"
 
-for app in sh ash mount umount mkdir ls cat tr sleep sync dmesg echo clear poweroff reboot grep sed awk head tail dd cut wc gzip gunzip zcat sha256sum mv rm cp stat expr seq printf usleep basename dirname readlink find tee cmp; do
+for app in sh ash mount umount mkdir ls cat tr sleep sync dmesg echo clear poweroff reboot grep sed awk head tail dd cut wc gzip gunzip zcat sha256sum mv rm cp stat expr seq printf usleep basename dirname readlink find tee cmp stty; do
   ln -sf busybox "$STAGE_DIR/bin/$app"
 done
 
@@ -151,7 +151,7 @@ fi
 
 CMDLINE_FILE="${OUT_DIR}/trampoline_cmdline.txt"
 cat > "$CMDLINE_FILE" <<'EOF'
-console=tty0 loglevel=4 rootwait rw gpt
+console=tty0 quiet loglevel=0 vt.global_cursor_default=0 rootwait rw gpt
 EOF
 
 DUMMY_BL="${OUT_DIR}/dummy_bootloader.bin"
