@@ -62,7 +62,6 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private volatile boolean transferring = false;
     private volatile boolean daemonWaking = false;
-    private volatile boolean keepDaemonForWeb = false;
     private String lastInstalledBuild = "";
 
     private TextView tvDaemonState, tvFingerprint, tvLastResult, tvProgressMsg;
@@ -96,7 +95,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        keepDaemonForWeb = false;
         wakeDaemonOnDemand(false);
         ui.removeCallbacks(pollTask);
         ui.postDelayed(pollTask, 250);
@@ -106,7 +104,7 @@ public class MainActivity extends Activity {
     protected void onStop() {
         super.onStop();
         ui.removeCallbacks(pollTask);
-        if (!transferring && !keepDaemonForWeb && !isChangingConfigurations()) {
+        if (!transferring && !isChangingConfigurations()) {
             shutdownDaemonAsync();
         }
     }
@@ -299,7 +297,7 @@ public class MainActivity extends Activity {
 
         // Card 1: Current status
         LinearLayout cStatus = makeCard(root, "本机按需 OTA 引擎状态");
-        tvDaemonState = makeInfoText(cStatus, "状态：正在按需唤醒 redrix_otad (127.0.0.1:18080)...", 0xFF38BDF8);
+        tvDaemonState = makeInfoText(cStatus, "状态：正在按需唤醒本地 OTA 引擎...", 0xFF38BDF8);
         tvFingerprint = makeInfoText(cStatus, "系统版本：-", 0xFFCBD5E1);
         tvLastResult = makeInfoText(cStatus, "上次安装：-", 0xFFCBD5E1);
         tvProgressMsg = makeInfoText(cStatus, "", 0xFF94A3B8);
@@ -362,8 +360,8 @@ public class MainActivity extends Activity {
         releaseAssetsBox.setOrientation(LinearLayout.VERTICAL);
         cGithub.addView(releaseAssetsBox);
 
-        // Card 4: Manual Local .gota Update & Web UI
-        LinearLayout cLocal = makeCard(root, "手动本地更新 / 网页管理端");
+        // Card 4: Manual Local .gota Update
+        LinearLayout cLocal = makeCard(root, "手动本地更新");
         makeInfoText(cLocal, "如果你已手动下载 .gota 更新包到本机，可直接选择文件写入暂存区并无损更新。", 0xFF94A3B8);
 
         LinearLayout localBtns = new LinearLayout(this);
@@ -376,17 +374,6 @@ public class MainActivity extends Activity {
         btnPickLocal = makeButton("选择本地 .gota 文件", 0xFF38BDF8, 0xFF0F172A);
         btnPickLocal.setOnClickListener(v -> pickLocalGota());
         localBtns.addView(btnPickLocal);
-
-        Button btnWeb = makeButton("打开 18080 网页端", 0xFF475569, 0xFFFFFFFF);
-        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        wlp.leftMargin = dp(10);
-        btnWeb.setLayoutParams(wlp);
-        btnWeb.setOnClickListener(v -> {
-            keepDaemonForWeb = true;
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(DAEMON_BASE + "/")));
-        });
-        localBtns.addView(btnWeb);
         cLocal.addView(localBtns);
 
         setContentView(sv);
@@ -403,7 +390,7 @@ public class MainActivity extends Activity {
                 final String err = e.getClass().getSimpleName() + ": " + e.getMessage();
                 ui.post(() -> {
                     if (!transferring) {
-                        tvDaemonState.setText("状态：未连接到 redrix_otad (127.0.0.1:18080) [" + err + "]");
+                        tvDaemonState.setText("状态：未连接到本地 OTA 引擎 [" + err + "]");
                         tvDaemonState.setTextColor(0xFFEF4444);
                     }
                 });
