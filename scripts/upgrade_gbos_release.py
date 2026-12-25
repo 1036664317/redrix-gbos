@@ -99,6 +99,19 @@ def sha256_slice(path: str, offset: int, length: int) -> str:
     return h.hexdigest()
 
 
+def extract_raw_slice(img_path: str, offset: int, length: int, out_raw: str):
+    rem = length
+    with open(img_path, "rb") as fin, open(out_raw, "wb") as fout:
+        fin.seek(offset)
+        while rem > 0:
+            chunk = fin.read(min(4 * 1024 * 1024, rem))
+            if not chunk:
+                break
+            fout.write(chunk)
+            rem -= len(chunk)
+    return os.path.getsize(out_raw)
+
+
 def extract_and_gzip_slice(img_path: str, offset: int, length: int, out_gz: str):
     rem = length
     with open(img_path, "rb") as fin, gzip.open(out_gz, "wb", compresslevel=6) as fout:
@@ -146,6 +159,7 @@ def main():
     ap.add_argument("--include-boot", action="store_true", help="Include gbos_kernel & gbos_initrd.img from GBOS_BOOT (p5)")
     ap.add_argument("--include-kpart", help="Optional trampoline.kpart path to include")
     ap.add_argument("--force-lp-hdr", action="store_true", help="Always include 1 MiB super LP metadata header")
+    ap.add_argument("--delta", action="store_true", help="Use HDiffPatch binary delta (super_hpatch) when --old-img is provided")
     ap.add_argument("--out-dir", required=True, help="Output directory for .gota packages & manifest.json")
     ap.add_argument("--publish", action="store_true", help="Automatically create GitHub Release via gh CLI")
     ap.add_argument("--update-baseline", action="store_true", help="Upload new vendor_a & system_ext_a to 'baseline' Release")
@@ -177,19 +191,23 @@ def main():
             )
 
     with tempfile.TemporaryDirectory(prefix="gbos_upgrade_") as work:
-        changed_parts = []  # (name, gz_path, gz_size, off, sz)
+        changed_parts = []  # (name, gz_or_new_path, est_size, off, sz, old_raw_path_or_None)
         for p in want_parts:
             off, sz = new_lp[p]
+            old_raw_p = None
             if args.old_img and p in old_lp and not lp_changed:
                 o_off, o_sz = old_lp[p]
                 if o_sz == sz and sha256_slice(args.old_img, old_super_off + o_off, o_sz) == sha256_slice(args.new_img, new_super_off + off, sz):
                     print(f"[SKIP] {p} unchanged vs --old-img")
                     continue
+                if args.delta and o_off == off:
+                    old_raw_p = os.path.join(work, f"{p}.old.img")
+                    extract_raw_slice(args.old_img, old_super_off + o_off, o_sz, old_raw_p)
             gz_path = os.path.join(work, f"{p}.img.gz")
             print(f"[SLICE] Extracting & compressing {p} ({sz / 1048576:.1f} MiB raw @ super+{off})...")
             gz_sz = extract_and_gzip_slice(args.new_img, new_super_off + off, sz, gz_path)
             print(f"        -> {gz_sz / 1048576:.1f} MiB gzip")
-            changed_parts.append((p, gz_path, gz_sz, off, sz))
+            changed_parts.append((p, gz_path, gz_sz, off, sz, old_raw_p))
             if p in ("vendor_a", "system_ext_a"):
                 shutil.copy2(gz_path, os.path.join(args.out_dir, f"{p}.img.gz"))
 
@@ -247,8 +265,10 @@ def main():
                 "--split-mb", str(SPLIT_MB),
                 "--out", out_gota,
             ]
-            for name, gz_p, _, off, sz in b["parts"]:
-                if lp_changed:
+            for name, gz_p, _, off, sz, old_raw_p in b["parts"]:
+                if old_raw_p:
+                    cmd += ["--delta-part", f"{name}={old_raw_p}:{gz_p}"]
+                elif lp_changed:
                     cmd += ["--part-at", f"{name}={gz_p}:{off}:{sz}"]
                 else:
                     cmd += ["--part", f"{name}={gz_p}"]

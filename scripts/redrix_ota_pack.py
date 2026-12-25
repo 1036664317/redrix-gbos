@@ -31,6 +31,7 @@ import http.client
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -99,6 +100,54 @@ def prepare_blob(src_path: str, compress: bool, tmpdir: str, tag: str):
         return out_p, os.path.getsize(out_p), raw_size, raw_sha, "gzip"
 
 
+def find_hdiff_tool(name: str) -> str:
+    root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    cand = os.path.join(root, "tools", "bin", name)
+    if os.path.isfile(cand) and os.access(cand, os.X_OK):
+        return cand
+    found = shutil.which(name)
+    if found:
+        return found
+    sys.exit(f"[ERROR] {name} not found (expected {cand} or in PATH)")
+
+
+def ensure_raw_file(path: str, tmpdir: str, tag: str) -> str:
+    if not is_gzip_file(path):
+        return path
+    out_p = os.path.join(tmpdir, f"{tag}.raw")
+    with gzip.open(path, "rb") as fin, open(out_p, "wb") as fout:
+        shutil.copyfileobj(fin, fout, 1024 * 1024)
+    return out_p
+
+
+def prepare_hpatch_blob(old_path: str, new_path: str, tmpdir: str, tag: str):
+    """Build & verify HDiffPatch delta from old_path -> new_path.
+    Returns (patch_path, patch_size, new_size, new_sha256, old_size, old_sha256)."""
+    hdiffz = find_hdiff_tool("hdiffz")
+    old_raw = ensure_raw_file(old_path, tmpdir, f"{tag}_old")
+    new_raw = ensure_raw_file(new_path, tmpdir, f"{tag}_new")
+    old_sha, old_size = sha256_and_size_raw(old_raw, False)
+    new_sha, new_size = sha256_and_size_raw(new_raw, False)
+    patch_p = os.path.join(tmpdir, f"{tag}.hdiff")
+    threads = max(1, min(8, os.cpu_count() or 4))
+    cmd = [hdiffz, "-f", "-s-4k", "-c-zstd-17-24", f"-p-{threads}", old_raw, new_raw, patch_p]
+    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if r.returncode != 0:
+        # Fallback to default zstd level if -c-zstd-17-24 isn't supported
+        cmd = [hdiffz, "-f", "-s-4k", "-c-zstd", f"-p-{threads}", old_raw, new_raw, patch_p]
+        r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if r.returncode != 0:
+            sys.exit(f"[ERROR] hdiffz failed for {tag}:\n{r.stdout}")
+    # Verify patch integrity directly against old_raw -> new_raw
+    v = subprocess.run([hdiffz, "-t", old_raw, new_raw, patch_p], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    if v.returncode != 0:
+        sys.exit(f"[ERROR] hdiffz -t self-verify failed for {tag}:\n{v.stdout}")
+    patch_sz = os.path.getsize(patch_p)
+    saved = (1.0 - patch_sz / max(1, new_size)) * 100.0
+    print(f"       Delta {tag}: {new_size/1048576:.2f} MiB -> {patch_sz/1048576:.2f} MiB ({saved:.1f}% smaller, verified OK)")
+    return patch_p, patch_sz, new_size, new_sha, old_size, old_sha
+
+
 def pack_ota(args):
     specs = []  # (type, name, src_path, compress, extra)
     for item in args.part or []:
@@ -128,6 +177,38 @@ def pack_ota(args):
         if not os.path.isfile(path):
             sys.exit(f"[ERROR] File not found: {path}")
         specs.append(("super_part", name, path, not args.no_compress, f"off={off_b}:max={max_b}"))
+
+    for item in args.delta_part or []:
+        # Format: NAME=OLD_PATH:NEW_PATH (HDiffPatch binary delta)
+        if "=" not in item:
+            sys.exit(f"[ERROR] --delta-part must be NAME=OLD_PATH:NEW_PATH, got: {item}")
+        name, rhs = item.split("=", 1)
+        if name not in SUPER_PARTS:
+            sys.exit(f"[ERROR] Unknown super partition '{name}'. Allowed: {', '.join(SUPER_PARTS)}")
+        if ":" not in rhs:
+            sys.exit(f"[ERROR] --delta-part must be NAME=OLD_PATH:NEW_PATH, got: {item}")
+        old_p, new_p = rhs.split(":", 1)
+        if not os.path.isfile(old_p) or not os.path.isfile(new_p):
+            sys.exit(f"[ERROR] File not found for --delta-part {name}: old={old_p} new={new_p}")
+        specs.append(("super_hpatch", name, (old_p, new_p), False, ""))
+
+    for item in args.delta_part_at or []:
+        # Format: NAME=OLD_PATH:NEW_PATH:OFFSET:MAX
+        if "=" not in item:
+            sys.exit(f"[ERROR] --delta-part-at must be NAME=OLD:NEW:OFFSET:MAX, got: {item}")
+        name, rhs = item.split("=", 1)
+        if name not in SUPER_PARTS:
+            sys.exit(f"[ERROR] Unknown super partition '{name}'. Allowed: {', '.join(SUPER_PARTS)}")
+        try:
+            old_p, new_p, off_s, max_s = rhs.rsplit(":", 3)
+            off_b, max_b = int(off_s), int(max_s)
+        except ValueError:
+            sys.exit(f"[ERROR] --delta-part-at must be NAME=OLD:NEW:OFFSET:MAX, got: {item}")
+        if off_b < LP_HDR_SIZE or (off_b % 4096) != 0 or max_b <= 0 or off_b + max_b > STATUS_OFFSET:
+            sys.exit(f"[ERROR] Unsafe super bounds for {name}: off={off_b} max={max_b}")
+        if not os.path.isfile(old_p) or not os.path.isfile(new_p):
+            sys.exit(f"[ERROR] File not found for --delta-part-at {name}")
+        specs.append(("super_hpatch", name, (old_p, new_p), False, f"off={off_b}:max={max_b}"))
 
     if args.lp_hdr:
         if not os.path.isfile(args.lp_hdr):
@@ -171,8 +252,22 @@ def pack_ota(args):
         entries = []
         cur_off = HEADER_SIZE
         for idx, (etype, ename, epath, comp, extra) in enumerate(specs):
-            print(f"[PACK] Preparing {etype}:{ename} from {epath}...")
-            blob_p, dsz, rsz, rsha, comp_name = prepare_blob(epath, comp, tmpdir, f"e{idx}_{ename}")
+            if etype == "super_hpatch":
+                old_p, new_p = epath
+                print(f"[PACK] Generating HDiffPatch delta super_hpatch:{ename} ({old_p} -> {new_p})...")
+                blob_p, dsz, rsz, rsha, old_sz, old_sha = prepare_hpatch_blob(old_p, new_p, tmpdir, f"e{idx}_{ename}")
+                comp_name = "raw"
+                if extra.startswith("off=") and ":max=" in extra:
+                    max_sz = int(extra.split(":max=", 1)[1])
+                    extra = f"{extra}:src_sha={old_sha}:src_size={old_sz}"
+                else:
+                    _, max_sz = SUPER_PARTS[ename]
+                    extra = f"src_sha={old_sha}:src_size={old_sz}"
+                if rsz > max_sz or old_sz > max_sz:
+                    sys.exit(f"[ERROR] {ename} size (old={old_sz}, new={rsz}) exceeds super extent limit {max_sz}!")
+            else:
+                print(f"[PACK] Preparing {etype}:{ename} from {epath}...")
+                blob_p, dsz, rsz, rsha, comp_name = prepare_blob(epath, comp, tmpdir, f"e{idx}_{ename}")
             if etype == "super_part":
                 if extra.startswith("off=") and ":max=" in extra:
                     max_sz = int(extra.split(":max=", 1)[1])
@@ -333,6 +428,8 @@ def main():
     ap.add_argument("--desc", help="Human-readable update description")
     ap.add_argument("--part", action="append", help="Super partition NAME=PATH (.img or .img.gz)")
     ap.add_argument("--part-at", action="append", help="Cross-version super partition NAME=PATH:OFFSET:MAX")
+    ap.add_argument("--delta-part", action="append", help="HDiffPatch binary delta super partition NAME=OLD_PATH:NEW_PATH")
+    ap.add_argument("--delta-part-at", action="append", help="Cross-version HDiffPatch delta NAME=OLD_PATH:NEW_PATH:OFFSET:MAX")
     ap.add_argument("--lp-hdr", help="1 MiB Android super LP metadata header for cross-major-version upgrades")
     ap.add_argument("--boot-file", action="append", help="GBOS_BOOT file NAME=PATH (gbos_kernel|gbos_initrd.img|gbos_cmdline.txt)")
     ap.add_argument("--kpart", help="Signed trampoline.kpart image path")
@@ -346,7 +443,7 @@ def main():
     args = ap.parse_args()
 
     gota_path = args.gota_file
-    if args.part or args.boot_file or args.kpart:
+    if args.part or args.part_at or args.delta_part or args.delta_part_at or args.lp_hdr or args.boot_file or args.kpart:
         if not args.out:
             sys.exit("[ERROR] --out is required when packing an OTA")
         gota_path = pack_ota(args)

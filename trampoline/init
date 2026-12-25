@@ -12,7 +12,7 @@ mount -t proc none /proc
 mount -t sysfs none /sys
 mount -t devtmpfs none /dev 2>/dev/null || mount -t tmpfs none /dev
 mkdir -p /tmp
-mount -t tmpfs none /tmp 2>/dev/null || true
+mount -t tmpfs -o size=6G none /tmp 2>/dev/null || mount -t tmpfs none /tmp 2>/dev/null || true
 if [ -c /dev/console ]; then
   exec </dev/console >/dev/console 2>&1
 fi
@@ -309,6 +309,89 @@ EOF
         fi
         echo "      $E_NAME OK!"
         APPLIED="${APPLIED}${E_NAME},"
+        ;;
+
+      super_hpatch)
+        if ! command -v hpatchz >/dev/null 2>&1; then
+          OTA_FAIL="hpatchz binary missing in trampoline (upgrade trampoline.kpart first)"
+          break
+        fi
+        T_OFF=""
+        T_MAX=""
+        SRC_SHA=""
+        SRC_SIZE=""
+        # Parse colon-separated key=val in extra: [off=<B>:max=<B>:]src_sha=<64hex>:src_size=<B>
+        for kv in $(echo "$E_EXTRA" | tr ':' ' '); do
+          case "$kv" in
+            off=*)      T_OFF="${kv#off=}" ;;
+            max=*)      T_MAX="${kv#max=}" ;;
+            src_sha=*)  SRC_SHA="${kv#src_sha=}" ;;
+            src_size=*) SRC_SIZE="${kv#src_size=}" ;;
+          esac
+        done
+        if [ -z "$T_OFF" ] || [ -z "$T_MAX" ]; then
+          BOUNDS="$(ota_lookup_super_part "$E_NAME")"
+          if [ -n "$BOUNDS" ]; then
+            T_OFF="$(echo "$BOUNDS" | awk '{print $1}')"
+            T_MAX="$(echo "$BOUNDS" | awk '{print $2}')"
+          fi
+        fi
+        if [ -z "$T_OFF" ] || [ -z "$T_MAX" ] || [ -z "$SRC_SHA" ] || [ -z "$SRC_SIZE" ]; then
+          OTA_FAIL="super_hpatch $E_NAME missing bounds/src_sha/src_size"
+          break
+        fi
+        if [ "$T_OFF" -lt 1048576 ] || [ "$((T_OFF % 4096))" -ne 0 ] || \
+           [ "$E_RSZ" -le 0 ] || [ "$E_RSZ" -gt "$T_MAX" ] || [ "$((T_OFF + E_RSZ))" -gt 9663672320 ] || \
+           [ "$SRC_SIZE" -le 0 ] || [ "$SRC_SIZE" -gt "$T_MAX" ] || [ "$((T_OFF + SRC_SIZE))" -gt 9663672320 ]; then
+          OTA_FAIL="super_hpatch $E_NAME range out of safe super bounds"
+          break
+        fi
+        echo "      [Delta 1/4] Reading & verifying current $E_NAME ($((SRC_SIZE / 1048576)) MiB)..."
+        dd if="$SUPER_DEV" bs=1048576 skip="$T_OFF" count="$SRC_SIZE" iflag=skip_bytes,count_bytes,fullblock 2>/dev/null > /tmp/ota_old.img
+        GOT_SRC_SHA="$(sha256sum /tmp/ota_old.img | awk '{print $1}')"
+        if [ "$GOT_SRC_SHA" != "$SRC_SHA" ]; then
+          rm -f /tmp/ota_old.img
+          OTA_FAIL="super_hpatch $E_NAME base mismatch (current partition differs; use full OTA)"
+          break
+        fi
+        echo "      [Delta 2/4] Extracting HDiffPatch delta ($((E_DSZ / 1024)) KiB)..."
+        if [ "$E_COMP" = "gzip" ]; then
+          dd if="$SUPER_DEV" bs=1048576 skip="$ABS_OFF" count="$E_DSZ" iflag=skip_bytes,count_bytes,fullblock 2>/dev/null \
+            | gzip -dc > /tmp/ota_patch.hdiff
+        elif [ "$E_COMP" = "raw" ]; then
+          dd if="$SUPER_DEV" bs=1048576 skip="$ABS_OFF" count="$E_DSZ" iflag=skip_bytes,count_bytes,fullblock 2>/dev/null \
+            > /tmp/ota_patch.hdiff
+        else
+          rm -f /tmp/ota_old.img
+          OTA_FAIL="Unsupported compression $E_COMP for super_hpatch"
+          break
+        fi
+        echo "      [Delta 3/4] Reconstructing $E_NAME in RAM via hpatchz..."
+        if ! hpatchz -f -s-64m /tmp/ota_old.img /tmp/ota_patch.hdiff /tmp/ota_new.img; then
+          rm -f /tmp/ota_old.img /tmp/ota_patch.hdiff /tmp/ota_new.img
+          OTA_FAIL="hpatchz failed for $E_NAME"
+          break
+        fi
+        rm -f /tmp/ota_old.img /tmp/ota_patch.hdiff
+        NEW_SZ="$(stat -c%s /tmp/ota_new.img 2>/dev/null || echo 0)"
+        NEW_SHA="$(sha256sum /tmp/ota_new.img | awk '{print $1}')"
+        if [ "$NEW_SZ" != "$E_RSZ" ] || [ "$NEW_SHA" != "$E_RSHA" ]; then
+          rm -f /tmp/ota_new.img
+          OTA_FAIL="super_hpatch $E_NAME reconstructed SHA-256/size mismatch (no flash done)"
+          break
+        fi
+        echo "      [Delta 4/4] Flashing verified $E_NAME ($((E_RSZ / 1048576)) MiB) & readback check..."
+        T_BLK=$((T_OFF / 4096))
+        dd if=/tmp/ota_new.img of="$SUPER_DEV" bs=4096 seek="$T_BLK" conv=notrunc 2>/dev/null
+        rm -f /tmp/ota_new.img
+        sync
+        RB_SHA="$(ota_hash_range "$SUPER_DEV" "$T_OFF" "$E_RSZ")"
+        if [ "$RB_SHA" != "$E_RSHA" ]; then
+          OTA_FAIL="super_hpatch $E_NAME readback SHA-256 mismatch"
+          break
+        fi
+        echo "      $E_NAME (delta) OK!"
+        APPLIED="${APPLIED}${E_NAME}(delta),"
         ;;
 
       super_lp_hdr)

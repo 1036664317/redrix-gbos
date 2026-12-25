@@ -405,7 +405,7 @@ static bool parse_and_validate_header(const uint8_t hdr[kHeaderSize], OtaHeader*
             *err = "Entry data range out of bounds in " + key;
             return false;
         }
-        if (e.type == "super_part") {
+        if (e.type == "super_part" || e.type == "super_hpatch") {
             bool allowed_name = false;
             uint64_t t_off = 0, t_max = 0;
             for (const auto& lim : kSuperParts) {
@@ -420,21 +420,48 @@ static bool parse_and_validate_header(const uint8_t hdr[kHeaderSize], OtaHeader*
                 *err = "Disallowed super partition: " + e.name;
                 return false;
             }
-            // Optional cross-version LP override: extra="off=<bytes>:max=<bytes>"
-            if (e.extra.rfind("off=", 0) == 0) {
-                size_t mpos = e.extra.find(":max=");
-                if (mpos == std::string::npos ||
-                    !parse_u64(e.extra.substr(4, mpos - 4), &t_off) ||
-                    !parse_u64(e.extra.substr(mpos + 5), &t_max)) {
-                    *err = "Malformed off=:max= bounds in " + key;
-                    return false;
+            std::string src_sha;
+            uint64_t src_size = 0;
+            bool has_off = false, has_max = false, has_src_size = false;
+            if (!e.extra.empty()) {
+                for (const auto& kv : split_str(e.extra, ':')) {
+                    if (kv.empty()) continue;
+                    size_t eq = kv.find('=');
+                    if (eq == std::string::npos) {
+                        *err = "Malformed extra field in " + key;
+                        return false;
+                    }
+                    std::string ek = kv.substr(0, eq), ev = kv.substr(eq + 1);
+                    if (ek == "off") {
+                        if (!parse_u64(ev, &t_off)) { *err = "Invalid off in " + key; return false; }
+                        has_off = true;
+                    } else if (ek == "max") {
+                        if (!parse_u64(ev, &t_max)) { *err = "Invalid max in " + key; return false; }
+                        has_max = true;
+                    } else if (ek == "src_sha") {
+                        src_sha = ev;
+                    } else if (ek == "src_size") {
+                        if (!parse_u64(ev, &src_size)) { *err = "Invalid src_size in " + key; return false; }
+                        has_src_size = true;
+                    }
                 }
+            }
+            if (has_off != has_max) {
+                *err = "Incomplete off=/max= bounds in " + key;
+                return false;
             }
             if (t_off < 1048576ULL || (t_off % 4096ULL) != 0 ||
                 e.raw_size == 0 || e.raw_size > t_max ||
                 t_off + e.raw_size > kStatusOffset) {
                 *err = "Partition " + e.name + " range out of safe super bounds";
                 return false;
+            }
+            if (e.type == "super_hpatch") {
+                if (!is_hex64(src_sha) || !has_src_size || src_size == 0 ||
+                    src_size > t_max || t_off + src_size > kStatusOffset) {
+                    *err = "Invalid super_hpatch src_sha/src_size in " + key;
+                    return false;
+                }
             }
         } else if (e.type == "super_lp_hdr") {
             if (e.raw_size != 1048576ULL) {

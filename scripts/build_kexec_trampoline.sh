@@ -60,7 +60,7 @@ copy_with_libs() {
   local dest_path="$2"
   cp "$bin_path" "$STAGE_DIR$dest_path"
   chmod +x "$STAGE_DIR$dest_path"
-  ldd "$bin_path" 2>/dev/null | grep -oE '/[^[:space:]]+' | while read -r lib; do
+  (ldd "$bin_path" 2>/dev/null || true) | (grep -oE '/[^[:space:]]+' || true) | while read -r lib; do
     if [[ -f "$lib" ]]; then
       mkdir -p "$STAGE_DIR$(dirname "$lib")"
       cp -L "$lib" "$STAGE_DIR$lib"
@@ -83,6 +83,31 @@ fi
 BLOCKDEV_BIN="$(command -v blockdev || true)"
 if [[ -n "$BLOCKDEV_BIN" ]]; then
   copy_with_libs "$BLOCKDEV_BIN" "/sbin/blockdev"
+fi
+
+# Bundle static HDiffPatch hpatchz for binary delta OTA (super_hpatch)
+HPATCHZ_BIN="${ROOT_DIR}/tools/bin/hpatchz"
+if [[ ! -x "$HPATCHZ_BIN" ]]; then
+  HPATCHZ_BIN="$(command -v hpatchz || true)"
+fi
+if [[ -z "$HPATCHZ_BIN" || ! -x "$HPATCHZ_BIN" ]]; then
+  echo "[INFO] Fetching static HDiffPatch v5.1.3 hpatchz (x86_64)..."
+  mkdir -p "${ROOT_DIR}/tools/bin"
+  TMP_HDP="$(mktemp -d)"
+  if curl -fsSL "https://github.com/sisong/HDiffPatch/releases/download/v5.1.3/hdiffpatch_v5.1.3_bin_linux64.zip" -o "$TMP_HDP/hdp.zip" && \
+     unzip -qo "$TMP_HDP/hdp.zip" -d "$TMP_HDP"; then
+    cp "$(find "$TMP_HDP" -name hpatchz -type f | head -n 1)" "${ROOT_DIR}/tools/bin/hpatchz"
+    cp "$(find "$TMP_HDP" -name hdiffz -type f | head -n 1)" "${ROOT_DIR}/tools/bin/hdiffz"
+    chmod +x "${ROOT_DIR}/tools/bin/hpatchz" "${ROOT_DIR}/tools/bin/hdiffz"
+    HPATCHZ_BIN="${ROOT_DIR}/tools/bin/hpatchz"
+  fi
+  rm -rf "$TMP_HDP"
+fi
+if [[ -n "$HPATCHZ_BIN" && -x "$HPATCHZ_BIN" ]]; then
+  copy_with_libs "$HPATCHZ_BIN" "/bin/hpatchz"
+  echo "[OK] Bundled hpatchz into trampoline initramfs"
+else
+  echo "[WARN] hpatchz not available; super_hpatch delta OTA disabled in this trampoline build"
 fi
 
 if [[ -f "${ROOT_DIR}/trampoline/install_to_ssd.sh" ]]; then

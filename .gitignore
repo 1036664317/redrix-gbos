@@ -20,3 +20,6 @@ fingerprint/crosfp_redrix_hal
 __pycache__/
 *.pyc
 .DS_Store
+
+# Auto-downloaded static HDiffPatch tools
+tools/bin/
