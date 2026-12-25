@@ -39,8 +39,11 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -488,11 +491,17 @@ public class MainActivity extends Activity {
                 JSONArray assets = rel.optJSONArray("assets");
 
                 List<JSONObject> gotas = new ArrayList<>();
+                Map<String, List<JSONObject>> splitGroups = new LinkedHashMap<>();
                 if (assets != null) {
                     for (int i = 0; i < assets.length(); i++) {
                         JSONObject a = assets.optJSONObject(i);
-                        if (a != null && a.optString("name").endsWith(".gota")) {
+                        if (a == null) continue;
+                        String an = a.optString("name");
+                        if (an.endsWith(".gota")) {
                             gotas.add(a);
+                        } else if (an.matches(".*\\.gota\\.[0-9]{3}$")) {
+                            String base = an.substring(0, an.length() - 4);
+                            splitGroups.computeIfAbsent(base, k -> new ArrayList<>()).add(a);
                         }
                     }
                 }
@@ -512,19 +521,29 @@ public class MainActivity extends Activity {
                     tvReleaseInfo.setTextColor(isSame ? 0xFF94A3B8 : 0xFF86EFAC);
 
                     releaseAssetsBox.removeAllViews();
-                    if (gotas.isEmpty()) {
+                    if (gotas.isEmpty() && splitGroups.isEmpty()) {
                         makeInfoText(releaseAssetsBox, "该 Release 中未找到 .gota 更新包。", 0xFFF59E0B);
                         return;
                     }
+                    String pref = finalMirror.isEmpty() ? "" : (finalMirror.endsWith("/") ? finalMirror : (finalMirror + "/"));
                     for (JSONObject a : gotas) {
                         String aname = a.optString("name");
                         long asize = a.optLong("size");
-                        String dlUrl = a.optString("browser_download_url");
-                        if (!finalMirror.isEmpty()) {
-                            String pref = finalMirror.endsWith("/") ? finalMirror : (finalMirror + "/");
-                            dlUrl = pref + dlUrl;
+                        String dlUrl = pref + a.optString("browser_download_url");
+                        addAssetRow(aname, asize, Collections.singletonList(dlUrl), Collections.singletonList(aname));
+                    }
+                    for (Map.Entry<String, List<JSONObject>> entry : splitGroups.entrySet()) {
+                        List<JSONObject> parts = entry.getValue();
+                        parts.sort((x, y) -> x.optString("name").compareTo(y.optString("name")));
+                        long totalSz = 0;
+                        List<String> urls = new ArrayList<>();
+                        List<String> names = new ArrayList<>();
+                        for (JSONObject p : parts) {
+                            totalSz += p.optLong("size");
+                            urls.add(pref + p.optString("browser_download_url"));
+                            names.add(p.optString("name"));
                         }
-                        addAssetRow(aname, asize, dlUrl);
+                        addAssetRow(entry.getKey() + " [大包自动分卷 ×" + parts.size() + "]", totalSz, urls, names);
                     }
                 });
             } catch (Exception e) {
@@ -537,7 +556,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void addAssetRow(String name, long sizeBytes, String downloadUrl) {
+    private void addAssetRow(String label, long sizeBytes, List<String> downloadUrls, List<String> fileNames) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackground(roundBg(0xFF0F172A, 0xFF334155, 10));
@@ -547,7 +566,7 @@ public class MainActivity extends Activity {
         blp.topMargin = dp(8);
         box.setLayoutParams(blp);
 
-        makeInfoText(box, String.format(Locale.US, "%s  (%.2f MiB)", name, sizeBytes / 1048576.0), 0xFFF8FAFC);
+        makeInfoText(box, String.format(Locale.US, "%s  (%.2f MiB)", label, sizeBytes / 1048576.0), 0xFFF8FAFC);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -557,7 +576,7 @@ public class MainActivity extends Activity {
         row.setLayoutParams(rlp);
 
         Button btnInstall = makeButton("一键在线下载并更新", 0xFF22C55E, 0xFF0F172A);
-        btnInstall.setOnClickListener(v -> streamUrlToDaemon(name, downloadUrl, sizeBytes));
+        btnInstall.setOnClickListener(v -> streamUrlsToDaemon(label, downloadUrls, sizeBytes));
         row.addView(btnInstall);
 
         Button btnSave = makeButton("仅下载到本地", 0xFF475569, 0xFFFFFFFF);
@@ -565,7 +584,11 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         slp.leftMargin = dp(10);
         btnSave.setLayoutParams(slp);
-        btnSave.setOnClickListener(v -> downloadOnly(name, downloadUrl));
+        btnSave.setOnClickListener(v -> {
+            for (int i = 0; i < downloadUrls.size(); i++) {
+                downloadOnly(fileNames.get(i), downloadUrls.get(i));
+            }
+        });
         row.addView(btnSave);
 
         box.addView(row);
@@ -587,56 +610,80 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void streamUrlToDaemon(String label, String urlStr, long expectedSize) {
+    private HttpURLConnection openDownloadUrl(String urlStr) throws Exception {
+        String cur = urlStr;
+        for (int hop = 0; hop < 8; hop++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(cur).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(60000);
+            c.setRequestProperty("User-Agent", "RedrixUpdater/1.2");
+            int code = c.getResponseCode();
+            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                String loc = c.getHeaderField("Location");
+                c.disconnect();
+                if (loc == null || loc.isEmpty()) throw new Exception("重定向缺少 Location");
+                cur = loc;
+                continue;
+            }
+            if (code != 200) {
+                c.disconnect();
+                throw new Exception("下载服务器返回 HTTP " + code);
+            }
+            return c;
+        }
+        throw new Exception("重定向次数过多");
+    }
+
+    private void streamUrlsToDaemon(String label, List<String> urls, long expectedTotalSize) {
         if (transferring) {
             toast("已有 OTA 任务正在进行中");
             return;
         }
         transferring = true;
         setButtonsEnabled(false);
-        updateTransferUi("正在连接下载源：" + label, 0, expectedSize);
+        updateTransferUi("正在连接下载源：" + label, 0, expectedTotalSize);
 
         bg.execute(() -> {
-            HttpURLConnection src = null;
             HttpURLConnection dst = null;
             try {
-                // Follow HTTPS redirects manually (GitHub -> objects.githubusercontent.com)
-                String cur = urlStr;
-                for (int hop = 0; hop < 8; hop++) {
-                    HttpURLConnection c = (HttpURLConnection) new URL(cur).openConnection();
-                    c.setInstanceFollowRedirects(false);
-                    c.setConnectTimeout(20000);
-                    c.setReadTimeout(60000);
-                    c.setRequestProperty("User-Agent", "RedrixUpdater/1.0");
-                    int code = c.getResponseCode();
-                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
-                        String loc = c.getHeaderField("Location");
-                        c.disconnect();
-                        if (loc == null || loc.isEmpty()) throw new Exception("重定向缺少 Location");
-                        cur = loc;
-                        continue;
-                    }
-                    if (code != 200) {
-                        c.disconnect();
-                        throw new Exception("下载服务器返回 HTTP " + code);
-                    }
-                    src = c;
-                    break;
-                }
-                if (src == null) throw new Exception("重定向次数过多");
-
-                long total = src.getContentLengthLong();
-                if (total <= 0) total = expectedSize;
-                if (total <= 4096) throw new Exception("文件大小无效 (" + total + ")");
-
+                if (expectedTotalSize <= 4096) throw new Exception("文件大小无效 (" + expectedTotalSize + ")");
                 if (!ensureDaemonReadySync()) throw new Exception("无法唤醒本地 redrix_otad 引擎");
-                dst = openStageConnection(total);
-                pipeStream(src.getInputStream(), dst, total, "在线下载并写入暂存区: " + label);
+
+                dst = openStageConnection(expectedTotalSize);
+                byte[] buf = new byte[256 * 1024];
+                long done = 0;
+                long lastUi = 0;
+                long t0 = System.currentTimeMillis();
+                try (OutputStream out = dst.getOutputStream()) {
+                    for (int pi = 0; pi < urls.size(); pi++) {
+                        HttpURLConnection src = openDownloadUrl(urls.get(pi));
+                        String partTag = urls.size() > 1
+                                ? String.format(Locale.US, "在线下载分卷 %d/%d 并写入暂存区", pi + 1, urls.size())
+                                : ("在线下载并写入暂存区: " + label);
+                        try (InputStream in = new BufferedInputStream(src.getInputStream(), 256 * 1024)) {
+                            int n;
+                            while ((n = in.read(buf)) != -1) {
+                                out.write(buf, 0, n);
+                                done += n;
+                                long now = System.currentTimeMillis();
+                                if (now - lastUi >= 200 || done == expectedTotalSize) {
+                                    lastUi = now;
+                                    double mbps = (done / 1048576.0) / Math.max(0.05, (now - t0) / 1000.0);
+                                    updateTransferUi(String.format(Locale.US, "%s (%.1f MiB/s)", partTag, mbps), done, expectedTotalSize);
+                                }
+                            }
+                        } finally {
+                            src.disconnect();
+                        }
+                    }
+                    out.flush();
+                }
+                updateTransferUi("传输完成，正在等待 SSD 回读 SHA-256 校验...", expectedTotalSize, expectedTotalSize);
                 finishStageResponse(dst);
             } catch (Exception e) {
                 onTransferError("在线更新失败：" + e.getMessage());
             } finally {
-                if (src != null) src.disconnect();
                 if (dst != null) dst.disconnect();
             }
         });

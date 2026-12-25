@@ -252,15 +252,29 @@ EOF
 
     case "$E_TYPE" in
       super_part)
-        BOUNDS="$(ota_lookup_super_part "$E_NAME")"
-        if [ -z "$BOUNDS" ]; then
-          OTA_FAIL="Unknown super partition: $E_NAME"
+        T_OFF=""
+        T_MAX=""
+        # Optional cross-version LP override: extra="off=<bytes>:max=<bytes>"
+        case "$E_EXTRA" in
+          off=*:max=*)
+            T_OFF="$(echo "$E_EXTRA" | sed -E 's/^off=([0-9]+):max=([0-9]+)$/\1/')"
+            T_MAX="$(echo "$E_EXTRA" | sed -E 's/^off=([0-9]+):max=([0-9]+)$/\2/')"
+            ;;
+          *)
+            BOUNDS="$(ota_lookup_super_part "$E_NAME")"
+            if [ -n "$BOUNDS" ]; then
+              T_OFF="$(echo "$BOUNDS" | awk '{print $1}')"
+              T_MAX="$(echo "$BOUNDS" | awk '{print $2}')"
+            fi
+            ;;
+        esac
+        if [ -z "$T_OFF" ] || [ -z "$T_MAX" ]; then
+          OTA_FAIL="Unknown super partition or invalid bounds: $E_NAME"
           break
         fi
-        T_OFF="$(echo "$BOUNDS" | awk '{print $1}')"
-        T_MAX="$(echo "$BOUNDS" | awk '{print $2}')"
-        if [ "$E_RSZ" -le 0 ] || [ "$E_RSZ" -gt "$T_MAX" ]; then
-          OTA_FAIL="$E_NAME size $E_RSZ exceeds extent limit $T_MAX"
+        # Strict safety bounds: must lie within [1 MiB, STATUS_OFFSET) and 4K-aligned
+        if [ "$T_OFF" -lt 1048576 ] || [ "$((T_OFF % 4096))" -ne 0 ] || [ "$E_RSZ" -le 0 ] || [ "$E_RSZ" -gt "$T_MAX" ] || [ "$((T_OFF + E_RSZ))" -gt 9663672320 ]; then
+          OTA_FAIL="$E_NAME range ($T_OFF + $E_RSZ) out of safe super bounds"
           break
         fi
         T_BLK=$((T_OFF / 4096))
@@ -284,6 +298,41 @@ EOF
         fi
         echo "      $E_NAME OK!"
         APPLIED="${APPLIED}${E_NAME},"
+        ;;
+
+      super_lp_hdr)
+        # Cross-major-version Android super LP metadata update (exact 1 MiB at super+0)
+        if [ "$E_RSZ" -ne 1048576 ]; then
+          OTA_FAIL="super_lp_hdr size must be 1048576, got $E_RSZ"
+          break
+        fi
+        TMP_LP="/tmp/ota_lp_hdr.bin"
+        if [ "$E_COMP" = "gzip" ]; then
+          dd if="$SUPER_DEV" bs=1048576 skip="$ABS_OFF" count="$E_DSZ" iflag=skip_bytes,count_bytes,fullblock 2>/dev/null \
+            | gzip -dc > "$TMP_LP"
+        else
+          dd if="$SUPER_DEV" bs=1048576 skip="$ABS_OFF" count="$E_DSZ" iflag=skip_bytes,count_bytes,fullblock 2>/dev/null \
+            > "$TMP_LP"
+        fi
+        RB_SHA="$(sha256sum "$TMP_LP" | awk '{print $1}')"
+        # Verify Android LP geometry magic 'gDla' @4096 and metadata magic '0PLA' @12288
+        LP_G="$(dd if="$TMP_LP" bs=1 skip=4096 count=4 2>/dev/null | tr -cd 'A-Za-z0-9')"
+        LP_M="$(dd if="$TMP_LP" bs=1 skip=12288 count=4 2>/dev/null | tr -cd 'A-Za-z0-9')"
+        if [ "$RB_SHA" != "$E_RSHA" ] || [ "$LP_G" != "gDla" ] || [ "$LP_M" != "0PLA" ]; then
+          rm -f "$TMP_LP"
+          OTA_FAIL="super_lp_hdr verify failed (geom=$LP_G meta=$LP_M)"
+          break
+        fi
+        dd if="$TMP_LP" of="$SUPER_DEV" bs=4096 seek=0 count=256 conv=notrunc,fsync 2>/dev/null
+        rm -f "$TMP_LP"
+        sync
+        RB_DEV_SHA="$(ota_hash_range "$SUPER_DEV" 0 1048576)"
+        if [ "$RB_DEV_SHA" != "$E_RSHA" ]; then
+          OTA_FAIL="super_lp_hdr readback mismatch"
+          break
+        fi
+        echo "      super_lp_hdr (LP metadata) OK!"
+        APPLIED="${APPLIED}lp_metadata,"
         ;;
 
       boot_file)

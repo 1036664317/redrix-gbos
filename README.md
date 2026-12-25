@@ -48,3 +48,19 @@ gh release create baseline \
   --notes "Base vendor_a and system_ext_a EROFS images for CI incremental patching"
 ```
 此后每次 `git push` 或上游更新，GitHub Actions 都会自动重编并打包完整可用的 `.gota` 发布到 GitHub Releases，在 Chromebook 桌面打开 **「Googlebook 更新」** App 填入 `<你的用户名>/<你的仓库名>` 即可一键在线检查更新、自动下载刷入或下载本地手动更新。
+
+### 情况 3：未来 Google 发布新版 Googlebook OS 恢复镜像的一键无损升级
+拿到新版官方 `recovery.bin` 并通过 `project-churro` + redrix 补丁生成新版 `redrix_churro_gbos.img` 后，只需一条命令即可自动提取变更分区、自动检测/嵌入跨大版本 `super` LP 元数据头（`lp_metadata`）、自动按 1.8 GiB 分卷（突破 GitHub Release 2 GiB 单文件限制，App 端无感流式拼接）并发布到 GitHub Release：
+
+```bash
+python3 scripts/upgrade_gbos_release.py \
+  --new-img out/redrix_churro_gbos.img \
+  --old-img out/redrix_churro_gbos.prev.img \
+  --build-id v20270115-gbos-new \
+  --desc "Googlebook OS 新版本无损升级" \
+  --include-boot \
+  --include-kpart out/trampoline.kpart \
+  --out-dir out/gbos_ota_release \
+  --publish --update-baseline
+```
+发布后在 Chromebook 打开 **「Googlebook 更新」** → 检查更新 → 一键在线更新即可，全程保留 `userdata`。

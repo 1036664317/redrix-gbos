@@ -36,7 +36,9 @@ import tempfile
 import time
 
 HEADER_SIZE = 4096
-STAGING_MAX = 3221225472  # 3 GiB
+STATUS_OFFSET = 9663672320  # 9 GiB - 4 KiB
+STAGING_MAX = 3221225472    # 3 GiB
+LP_HDR_SIZE = 1048576       # 1 MiB
 
 # Hardcoded redrix super LP geometry (matches trampoline/init & redrix_otad.cpp)
 SUPER_PARTS = {
@@ -109,6 +111,35 @@ def pack_ota(args):
             sys.exit(f"[ERROR] File not found: {path}")
         specs.append(("super_part", name, path, not args.no_compress, ""))
 
+    for item in args.part_at or []:
+        # Format: NAME=PATH:OFFSET_BYTES:MAX_BYTES (for cross-major-version shifted LP layout)
+        if "=" not in item:
+            sys.exit(f"[ERROR] --part-at must be NAME=PATH:OFFSET:MAX, got: {item}")
+        name, rhs = item.split("=", 1)
+        if name not in SUPER_PARTS:
+            sys.exit(f"[ERROR] Unknown super partition '{name}'. Allowed: {', '.join(SUPER_PARTS)}")
+        try:
+            path, off_s, max_s = rhs.rsplit(":", 2)
+            off_b, max_b = int(off_s), int(max_s)
+        except ValueError:
+            sys.exit(f"[ERROR] --part-at must be NAME=PATH:OFFSET:MAX, got: {item}")
+        if off_b < LP_HDR_SIZE or (off_b % 4096) != 0 or max_b <= 0 or off_b + max_b > STATUS_OFFSET:
+            sys.exit(f"[ERROR] Unsafe super bounds for {name}: off={off_b} max={max_b} (must be within [1MiB, 9GiB-4KiB))")
+        if not os.path.isfile(path):
+            sys.exit(f"[ERROR] File not found: {path}")
+        specs.append(("super_part", name, path, not args.no_compress, f"off={off_b}:max={max_b}"))
+
+    if args.lp_hdr:
+        if not os.path.isfile(args.lp_hdr):
+            sys.exit(f"[ERROR] lp_hdr file not found: {args.lp_hdr}")
+        if os.path.getsize(args.lp_hdr) != LP_HDR_SIZE:
+            sys.exit(f"[ERROR] lp_hdr must be exact {LP_HDR_SIZE} bytes, got {os.path.getsize(args.lp_hdr)}")
+        with open(args.lp_hdr, "rb") as f:
+            hdr16 = f.read(16384)
+        if hdr16[4096:4100] != b"gDla" or hdr16[12288:12292] != b"0PLA":
+            sys.exit("[ERROR] lp_hdr failed Android LP magic check (expected gDla @4096 and 0PLA @12288)!")
+        specs.append(("super_lp_hdr", "lp_metadata", args.lp_hdr, not args.no_compress, ""))
+
     for item in args.boot_file or []:
         if "=" not in item:
             sys.exit(f"[ERROR] --boot-file must be NAME=PATH, got: {item}")
@@ -143,9 +174,15 @@ def pack_ota(args):
             print(f"[PACK] Preparing {etype}:{ename} from {epath}...")
             blob_p, dsz, rsz, rsha, comp_name = prepare_blob(epath, comp, tmpdir, f"e{idx}_{ename}")
             if etype == "super_part":
-                _, max_sz = SUPER_PARTS[ename]
+                if extra.startswith("off=") and ":max=" in extra:
+                    max_sz = int(extra.split(":max=", 1)[1])
+                else:
+                    _, max_sz = SUPER_PARTS[ename]
                 if rsz > max_sz:
                     sys.exit(f"[ERROR] {ename} raw size {rsz} exceeds super extent limit {max_sz}!")
+            elif etype == "super_lp_hdr":
+                if rsz != LP_HDR_SIZE:
+                    sys.exit(f"[ERROR] super_lp_hdr size {rsz} != {LP_HDR_SIZE}!")
             elif etype == "kpart":
                 if rsz > KPART_MAX:
                     sys.exit(f"[ERROR] kpart size {rsz} exceeds limit {KPART_MAX}!")
@@ -217,6 +254,29 @@ def pack_ota(args):
     print(f"     Build ID : {build_id}")
     print(f"     Size     : {(total_payload + HEADER_SIZE) / 1048576:.2f} MiB ({len(entries)} entries)")
     print(f"     SHA-256  : {payload_sha.hexdigest()}")
+
+    if args.split_mb and args.split_mb > 0:
+        chunk_bytes = args.split_mb * 1024 * 1024
+        fsize = os.path.getsize(out_path)
+        if fsize > chunk_bytes:
+            print(f"[SPLIT] {fsize / 1048576:.2f} MiB > {args.split_mb} MiB; splitting for GitHub Releases...")
+            idx = 1
+            with open(out_path, "rb") as fin:
+                while True:
+                    part_path = f"{out_path}.{idx:03d}"
+                    written = 0
+                    with open(part_path, "wb") as fout:
+                        while written < chunk_bytes:
+                            buf = fin.read(min(1024 * 1024, chunk_bytes - written))
+                            if not buf:
+                                break
+                            fout.write(buf)
+                            written += len(buf)
+                    if written == 0:
+                        os.remove(part_path)
+                        break
+                    print(f"        -> {part_path} ({written / 1048576:.2f} MiB)")
+                    idx += 1
     return out_path
 
 
@@ -272,8 +332,11 @@ def main():
     ap.add_argument("--build-id", help="Build identifier (default: timestamp)")
     ap.add_argument("--desc", help="Human-readable update description")
     ap.add_argument("--part", action="append", help="Super partition NAME=PATH (.img or .img.gz)")
+    ap.add_argument("--part-at", action="append", help="Cross-version super partition NAME=PATH:OFFSET:MAX")
+    ap.add_argument("--lp-hdr", help="1 MiB Android super LP metadata header for cross-major-version upgrades")
     ap.add_argument("--boot-file", action="append", help="GBOS_BOOT file NAME=PATH (gbos_kernel|gbos_initrd.img|gbos_cmdline.txt)")
     ap.add_argument("--kpart", help="Signed trampoline.kpart image path")
+    ap.add_argument("--split-mb", type=int, default=0, help="Split output .gota into .001/.002 chunks of N MiB (e.g. 1800 for GitHub 2 GiB limit)")
     ap.add_argument("--no-compress", action="store_true", help="Store payloads uncompressed")
     ap.add_argument("--no-preserve-uuid", action="store_true", help="Do not preserve existing ESP PARTUUID in gbos_cmdline.txt")
     ap.add_argument("--out", help="Output .gota file path")

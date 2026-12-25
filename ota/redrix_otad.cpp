@@ -406,19 +406,39 @@ static bool parse_and_validate_header(const uint8_t hdr[kHeaderSize], OtaHeader*
             return false;
         }
         if (e.type == "super_part") {
-            bool found = false;
+            bool allowed_name = false;
+            uint64_t t_off = 0, t_max = 0;
             for (const auto& lim : kSuperParts) {
                 if (e.name == lim.name) {
-                    found = true;
-                    if (e.raw_size == 0 || e.raw_size > lim.max_bytes) {
-                        *err = "Partition " + e.name + " raw_size exceeds extent limit";
-                        return false;
-                    }
+                    allowed_name = true;
+                    t_off = lim.offset;
+                    t_max = lim.max_bytes;
                     break;
                 }
             }
-            if (!found) {
+            if (!allowed_name) {
                 *err = "Disallowed super partition: " + e.name;
+                return false;
+            }
+            // Optional cross-version LP override: extra="off=<bytes>:max=<bytes>"
+            if (e.extra.rfind("off=", 0) == 0) {
+                size_t mpos = e.extra.find(":max=");
+                if (mpos == std::string::npos ||
+                    !parse_u64(e.extra.substr(4, mpos - 4), &t_off) ||
+                    !parse_u64(e.extra.substr(mpos + 5), &t_max)) {
+                    *err = "Malformed off=:max= bounds in " + key;
+                    return false;
+                }
+            }
+            if (t_off < 1048576ULL || (t_off % 4096ULL) != 0 ||
+                e.raw_size == 0 || e.raw_size > t_max ||
+                t_off + e.raw_size > kStatusOffset) {
+                *err = "Partition " + e.name + " range out of safe super bounds";
+                return false;
+            }
+        } else if (e.type == "super_lp_hdr") {
+            if (e.raw_size != 1048576ULL) {
+                *err = "super_lp_hdr raw_size must be 1048576";
                 return false;
             }
         } else if (e.type == "boot_file") {
