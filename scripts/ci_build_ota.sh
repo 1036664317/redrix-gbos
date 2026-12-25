@@ -137,6 +137,18 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
     setfattr -n security.selinux -v "$CIL_CTX" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
   fi
 
+  # Disable unused lapis-specific services on redrix (CS35L56 amp_calib + Intel NPU)
+  for drc in etc/init/amp_calib_service.rc etc/init/android.hardware.npu-intel-service.rc etc/init/npuhal_proxy_service.rc; do
+    if [[ -f "$WORK/vendor_root/$drc" ]]; then
+      DCTX="$(getfattr -n security.selinux --only-values "$WORK/vendor_root/$drc" 2>/dev/null || echo "$RC_CTX")"
+      sed -E '/interface aidl|on property:sys\.boot_completed=1|start npuhal_proxy_service/d' "$WORK/vendor_root/$drc" > "$WORK/drc.tmp"
+      grep -q 'disabled' "$WORK/drc.tmp" || printf "    disabled\n" >> "$WORK/drc.tmp"
+      mv "$WORK/drc.tmp" "$WORK/vendor_root/$drc"
+      chmod 0644 "$WORK/vendor_root/$drc"
+      setfattr -n security.selinux -v "$DCTX" "$WORK/vendor_root/$drc"
+    fi
+  done
+
   "$MKFS_EROFS" -zlz4hc,12 -C262144 -T0 --workers="$(nproc)" \
     -U c1dea119-887f-5382-87f8-0fc5aca56a5c \
     --mount-point=/vendor \
@@ -193,6 +205,22 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
     printf "\n" >> "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
     cat "$ROOT_DIR/ota/sepolicy_redrix_updater_app.cil" >> "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
     setfattr -n security.selinux -v "$SCIL_CTX" "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
+  fi
+
+  # Disable udsattestation binder wait loop when Ti50/GSC is absent
+  if [[ -f "$WORK/sysext_root/etc/init/zz-churro-security.rc" ]] && ! grep -q "udsattestation" "$WORK/sysext_root/etc/init/zz-churro-security.rc"; then
+    SSEC_CTX="$(getfattr -n security.selinux --only-values "$WORK/sysext_root/etc/init/zz-churro-security.rc")"
+    cat >> "$WORK/sysext_root/etc/init/zz-churro-security.rc" <<'EORC'
+
+service android.system.desktop.security.udsattestation /system/bin/udsattestation
+    override
+    class main
+    oneshot
+    user hsm
+    group hsm inet
+    disabled
+EORC
+    setfattr -n security.selinux -v "$SSEC_CTX" "$WORK/sysext_root/etc/init/zz-churro-security.rc"
   fi
 
   "$MKFS_EROFS" -zlz4hc,12 -C262144 -T0 --workers="$(nproc)" \
