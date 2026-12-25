@@ -1,0 +1,8 @@
+service vendor.redrix.otad /vendor/bin/redrix_otad
+    class late_start
+    user root
+    group root inet
+    disabled
+
+on property:sys.boot_completed=1
+    start vendor.redrix.otad

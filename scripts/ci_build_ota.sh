@@ -1,0 +1,212 @@
+#!/bin/bash
+# Pure-userspace CI/local builder that compiles all redrix native components,
+# optionally patches baseline vendor_a / system_ext_a EROFS images (zero losetup/mount),
+# and generates .gota + manifest.json ready for GitHub Releases!
+#
+# Usage:
+#   bash scripts/ci_build_ota.sh \
+#     --build-id 20261225-ci1 \
+#     --desc "Automated redrix OTA build" \
+#     --out-dir out/ci_release \
+#     [--baseline-vendor /path/to/vendor_a.img.gz] \
+#     [--baseline-system-ext /path/to/system_ext_a.img.gz] \
+#     [--skip-trampoline]
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+BUILD_ID="$(date -u +%Y%m%d-%H%M%S)"
+DESC="Googlebook OS (redrix) automated OTA"
+OUT_DIR="${ROOT_DIR}/out/ci_release"
+BASE_VENDOR=""
+BASE_SYSEXT=""
+SKIP_TRAMPOLINE=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --build-id) BUILD_ID="$2"; shift 2 ;;
+    --desc) DESC="$2"; shift 2 ;;
+    --out-dir) OUT_DIR="$2"; shift 2 ;;
+    --baseline-vendor) BASE_VENDOR="$2"; shift 2 ;;
+    --baseline-system-ext) BASE_SYSEXT="$2"; shift 2 ;;
+    --skip-trampoline) SKIP_TRAMPOLINE=1; shift ;;
+    *) echo "[ERROR] Unknown arg: $1"; exit 1 ;;
+  esac
+done
+
+mkdir -p "$OUT_DIR"
+
+# Locate NDK clang++
+find_ndk_cxx() {
+  for cand in \
+    "${ANDROID_NDK_HOME:-}/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android35-clang++" \
+    "${ANDROID_NDK_ROOT:-}/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android35-clang++" \
+    /var/cache/churro/mesa/android-ndk-*/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android35-clang++ \
+    /usr/local/lib/android/sdk/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android35-clang++; do
+    if [[ -x "$cand" ]]; then
+      echo "$cand"
+      return 0
+    fi
+  done
+  return 1
+}
+
+NDK_CXX="$(find_ndk_cxx)" || { echo "[ERROR] Android NDK r28+ x86_64-linux-android35-clang++ not found!"; exit 1; }
+NDK_STRIP="$(dirname "$NDK_CXX")/llvm-strip"
+echo "[INFO] Using NDK C++: $NDK_CXX"
+
+echo "=== [1/5] Compiling native C++ daemons (redrix_otad, redrix_ipu6_camd) ==="
+"$NDK_CXX" -std=c++17 -O2 -Wall -Wextra -Werror \
+  "$ROOT_DIR/ota/redrix_otad.cpp" -llog -pthread \
+  -o "$OUT_DIR/redrix_otad"
+"$NDK_STRIP" "$OUT_DIR/redrix_otad"
+
+"$NDK_CXX" -std=c++17 -O2 -Wall \
+  "$ROOT_DIR/camera/redrix_ipu6_camd.cpp" -llog -pthread \
+  -o "$OUT_DIR/redrix_ipu6_camd"
+"$NDK_STRIP" "$OUT_DIR/redrix_ipu6_camd"
+
+echo "=== [2/5] Building RedrixConvertibleOverlay.apk & RedrixUpdater.apk ==="
+bash "$ROOT_DIR/overlay/build_overlay.sh" "$OUT_DIR/RedrixConvertibleOverlay.apk"
+bash "$ROOT_DIR/updater-app/build_apk.sh" "$OUT_DIR/RedrixUpdater.apk"
+
+echo "=== [3/5] Building OTA-capable trampoline.kpart ==="
+KPART_ARG=()
+if [[ "$SKIP_TRAMPOLINE" -eq 0 ]]; then
+  if [[ -f "$ROOT_DIR/out/kernel_build/linux-6.6.68/.config" ]]; then
+    bash "$ROOT_DIR/scripts/build_kexec_trampoline.sh"
+    (cd "$ROOT_DIR/out/kernel_build/linux-6.6.68" && make -j"$(nproc)" bzImage)
+    bash "$ROOT_DIR/scripts/build_kexec_trampoline.sh" --kernel "$ROOT_DIR/out/kernel_build/linux-6.6.68/arch/x86/boot/bzImage"
+  else
+    bash "$ROOT_DIR/scripts/build_trampoline_kernel_auto.sh"
+  fi
+  cp "$ROOT_DIR/out/trampoline.kpart" "$OUT_DIR/trampoline.kpart"
+  KPART_ARG=(--kpart "$OUT_DIR/trampoline.kpart")
+fi
+
+# Locate erofs tools (project-churro tools/bin or system erofs-utils)
+FSCK_EROFS="$(command -v fsck.erofs || echo "$ROOT_DIR/project-churro/tools/bin/fsck.erofs")"
+MKFS_EROFS="$(command -v mkfs.erofs || echo "$ROOT_DIR/project-churro/tools/bin/mkfs.erofs")"
+
+PART_ARGS=()
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+echo "=== [4/5] Patching baseline EROFS partitions (if provided) ==="
+if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
+  echo "[PATCH] Unpacking baseline vendor_a: $BASE_VENDOR"
+  mkdir -p "$WORK/vendor_root"
+  if [[ "$BASE_VENDOR" == *.gz ]]; then
+    gzip -dc "$BASE_VENDOR" > "$WORK/vendor_in.img"
+  else
+    cp "$BASE_VENDOR" "$WORK/vendor_in.img"
+  fi
+  "$FSCK_EROFS" --extract="$WORK/vendor_root" --xattrs --preserve "$WORK/vendor_in.img" >/dev/null
+
+  RC_CTX="$(getfattr -n security.selinux --only-values "$WORK/vendor_root/etc/init/redrix-camera.rc" 2>/dev/null || echo "u:object_r:vendor_configs_file:s0")"
+  IDC_CTX="$(getfattr -n security.selinux --only-values "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc" 2>/dev/null || echo "u:object_r:vendor_idc_file:s0")"
+  CIL_CTX="$(getfattr -n security.selinux --only-values "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil")"
+  FC_CTX="$(getfattr -n security.selinux --only-values "$WORK/vendor_root/etc/selinux/vendor_file_contexts")"
+
+  cp "$OUT_DIR/redrix_otad" "$WORK/vendor_root/bin/redrix_otad"
+  chmod 0755 "$WORK/vendor_root/bin/redrix_otad"
+  setfattr -n security.selinux -v "u:object_r:redrix_otad_exec:s0" "$WORK/vendor_root/bin/redrix_otad"
+
+  cp "$OUT_DIR/redrix_ipu6_camd" "$WORK/vendor_root/bin/redrix_ipu6_camd"
+  chmod 0755 "$WORK/vendor_root/bin/redrix_ipu6_camd"
+  setfattr -n security.selinux -v "u:object_r:hal_camera_default_exec:s0" "$WORK/vendor_root/bin/redrix_ipu6_camd"
+
+  cp "$ROOT_DIR/ota/redrix-ota.rc" "$WORK/vendor_root/etc/init/redrix-ota.rc"
+  chmod 0644 "$WORK/vendor_root/etc/init/redrix-ota.rc"
+  setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/init/redrix-ota.rc"
+
+  cp "$ROOT_DIR/camera/redrix-camera.rc" "$WORK/vendor_root/etc/init/redrix-camera.rc"
+  chmod 0644 "$WORK/vendor_root/etc/init/redrix-camera.rc"
+  setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/init/redrix-camera.rc"
+
+  cp "$ROOT_DIR/touchpad/Vendor_04f3_Product_323b.idc" "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
+  chmod 0644 "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
+  setfattr -n security.selinux -v "$IDC_CTX" "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
+
+  if ! grep -q "redrix_otad_exec" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"; then
+    printf "\n/vendor/bin/redrix_otad u:object_r:redrix_otad_exec:s0\n" >> "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
+    setfattr -n security.selinux -v "$FC_CTX" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
+  fi
+  if ! grep -q "(type redrix_otad)" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"; then
+    printf "\n" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
+    cat "$ROOT_DIR/ota/sepolicy_redrix_otad.cil" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
+    setfattr -n security.selinux -v "$CIL_CTX" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
+  fi
+
+  "$MKFS_EROFS" -zlz4hc,12 -C262144 -T0 --workers="$(nproc)" \
+    -U c1dea119-887f-5382-87f8-0fc5aca56a5c \
+    --mount-point=/vendor \
+    "$WORK/vendor_out.img" "$WORK/vendor_root"
+  "$FSCK_EROFS" "$WORK/vendor_out.img"
+  gzip -c -6 "$WORK/vendor_out.img" > "$OUT_DIR/vendor_a.img.gz"
+  PART_ARGS+=(--part "vendor_a=$OUT_DIR/vendor_a.img.gz")
+fi
+
+if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
+  echo "[PATCH] Unpacking baseline system_ext_a: $BASE_SYSEXT"
+  mkdir -p "$WORK/sysext_root"
+  if [[ "$BASE_SYSEXT" == *.gz ]]; then
+    gzip -dc "$BASE_SYSEXT" > "$WORK/sysext_in.img"
+  else
+    cp "$BASE_SYSEXT" "$WORK/sysext_in.img"
+  fi
+  "$FSCK_EROFS" --extract="$WORK/sysext_root" --xattrs --preserve "$WORK/sysext_in.img" >/dev/null
+
+  cp "$OUT_DIR/RedrixConvertibleOverlay.apk" "$WORK/sysext_root/overlay/RedrixConvertibleOverlay.apk"
+  chmod 0644 "$WORK/sysext_root/overlay/RedrixConvertibleOverlay.apk"
+  setfattr -n security.selinux -v "u:object_r:vendor_overlay_file:s0" "$WORK/sysext_root/overlay/RedrixConvertibleOverlay.apk"
+
+  cp "$ROOT_DIR/overlay/android.hardware.sensor.redrix.xml" "$WORK/sysext_root/etc/permissions/android.hardware.sensor.redrix.xml"
+  chmod 0644 "$WORK/sysext_root/etc/permissions/android.hardware.sensor.redrix.xml"
+  setfattr -n security.selinux -v "u:object_r:system_file:s0" "$WORK/sysext_root/etc/permissions/android.hardware.sensor.redrix.xml"
+
+  "$MKFS_EROFS" -zlz4hc,12 -C262144 -T0 --workers="$(nproc)" \
+    -U cc7b99ca-15c5-5cf1-86af-97bcfc7de0c1 \
+    --mount-point=/system_ext \
+    "$WORK/sysext_out.img" "$WORK/sysext_root"
+  "$FSCK_EROFS" "$WORK/sysext_out.img"
+  gzip -c -6 "$WORK/sysext_out.img" > "$OUT_DIR/system_ext_a.img.gz"
+  PART_ARGS+=(--part "system_ext_a=$OUT_DIR/system_ext_a.img.gz")
+fi
+
+echo "=== [5/5] Packing .gota OTA package & manifest.json ==="
+GOTA_NAME="redrix-ota-${BUILD_ID}.gota"
+if [[ "${#PART_ARGS[@]}" -gt 0 || "${#KPART_ARG[@]}" -gt 0 ]]; then
+  python3 "$ROOT_DIR/scripts/redrix_ota_pack.py" \
+    --build-id "$BUILD_ID" \
+    --desc "$DESC" \
+    "${PART_ARGS[@]}" \
+    "${KPART_ARG[@]}" \
+    --out "$OUT_DIR/$GOTA_NAME"
+fi
+
+# Generate manifest.json for automated clients
+python3 - "$OUT_DIR" "$BUILD_ID" "$DESC" <<'PYEOF'
+import hashlib, json, os, sys, time
+out_dir, build_id, desc = sys.argv[1], sys.argv[2], sys.argv[3]
+packages = []
+for fn in sorted(os.listdir(out_dir)):
+    if not fn.endswith(".gota"):
+        continue
+    p = os.path.join(out_dir, fn)
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    packages.append({"name": fn, "size": os.path.getsize(p), "sha256": h.hexdigest()})
+
+manifest = {
+    "device": "redrix",
+    "build_id": build_id,
+    "description": desc,
+    "built_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    "packages": packages,
+}
+with open(os.path.join(out_dir, "manifest.json"), "w", encoding="utf-8") as f:
+    json.dump(manifest, f, indent=2, ensure_ascii=False)
+print("[OK] Wrote manifest.json:", json.dumps(manifest, ensure_ascii=False))
+PYEOF

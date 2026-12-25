@@ -1,0 +1,13 @@
+service vendor.biometrics.fingerprint-service.redrix /vendor/bin/hw/android.hardware.biometrics.fingerprint-service.redrix
+    interface aidl android.hardware.biometrics.fingerprint.IFingerprint/default
+    class hal
+    user system
+    group system
+    task_profiles ServiceCapacityLow
+
+on post-fs-data
+    mkdir /data/vendor/crosfp 0770 system system
+
+on boot
+    chown system system /dev/cros_fp
+    chmod 0660 /dev/cros_fp

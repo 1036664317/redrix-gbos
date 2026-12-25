@@ -1,0 +1,505 @@
+--- a/drivers/usb/gadget/legacy/webcam.c
++++ b/drivers/usb/gadget/legacy/webcam.c
+@@ -138,13 +138,13 @@
+ 	.iTerminal		= 0,
+ };
+ 
+-DECLARE_UVC_INPUT_HEADER_DESCRIPTOR(1, 2);
++DECLARE_UVC_INPUT_HEADER_DESCRIPTOR(1, 1);
+ 
+-static const struct UVC_INPUT_HEADER_DESCRIPTOR(1, 2) uvc_input_header = {
+-	.bLength		= UVC_DT_INPUT_HEADER_SIZE(1, 2),
++static const struct UVC_INPUT_HEADER_DESCRIPTOR(1, 1) uvc_input_header = {
++	.bLength		= UVC_DT_INPUT_HEADER_SIZE(1, 1),
+ 	.bDescriptorType	= USB_DT_CS_INTERFACE,
+ 	.bDescriptorSubType	= UVC_VS_INPUT_HEADER,
+-	.bNumFormats		= 2,
++	.bNumFormats		= 1,
+ 	.wTotalLength		= 0, /* dynamic */
+ 	.bEndpointAddress	= 0, /* dynamic */
+ 	.bmInfo			= 0,
+@@ -154,7 +154,6 @@
+ 	.bTriggerUsage		= 0,
+ 	.bControlSize		= 1,
+ 	.bmaControls[0][0]	= 0,
+-	.bmaControls[1][0]	= 4,
+ };
+ 
+ static const struct uvcg_color_matching uvcg_color_matching = {
+@@ -179,13 +178,13 @@
+ 		.bDescriptorType	= USB_DT_CS_INTERFACE,
+ 		.bDescriptorSubType	= UVC_VS_FORMAT_UNCOMPRESSED,
+ 		.bFormatIndex		= 1,
+-		.bNumFrameDescriptors	= 2,
++		.bNumFrameDescriptors	= 5,
+ 		.guidFormat		= {
+ 			'Y',  'U',  'Y',  '2', 0x00, 0x00, 0x10, 0x00,
+ 			 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71
+ 		},
+ 		.bBitsPerPixel		= 16,
+-		.bDefaultFrameIndex	= 1,
++		.bDefaultFrameIndex	= 2,
+ 		.bAspectRatioX		= 0,
+ 		.bAspectRatioY		= 0,
+ 		.bmInterlaceFlags	= 0,
+@@ -197,75 +196,71 @@
+ 	.fmt = &uvcg_format_yuv.fmt,
+ };
+ 
+-DECLARE_UVC_FRAME_UNCOMPRESSED(1);
+-DECLARE_UVC_FRAME_UNCOMPRESSED(3);
++DECLARE_UVC_FRAME_UNCOMPRESSED(2);
+ 
+-#define UVCG_WIDTH_360P			640
+-#define UVCG_HEIGHT_360P		360
+-#define UVCG_MIN_BITRATE_360P		18432000
+-#define UVCG_MAX_BITRATE_360P		55296000
+-#define UVCG_MAX_VIDEO_FB_SZ_360P	460800
+-#define UVCG_FRM_INTERV_0_360P		666666
+-#define UVCG_FRM_INTERV_1_360P		1000000
+-#define UVCG_FRM_INTERV_2_360P		5000000
+-#define UVCG_DEFAULT_FRM_INTERV_360P	UVCG_FRM_INTERV_0_360P
++/* Frame 1: 640x480 YUYV @ 30fps / 15fps */
++#define UVCG_WIDTH_480P			640
++#define UVCG_HEIGHT_480P		480
++#define UVCG_MIN_BITRATE_480P		73728000
++#define UVCG_MAX_BITRATE_480P		147456000
++#define UVCG_MAX_VIDEO_FB_SZ_480P	614400
++#define UVCG_FRM_INTERV_30FPS		333333
++#define UVCG_FRM_INTERV_15FPS		666666
+ 
+-static const struct UVC_FRAME_UNCOMPRESSED(3) uvc_frame_yuv_360p = {
+-	.bLength		= UVC_DT_FRAME_UNCOMPRESSED_SIZE(3),
++static const struct UVC_FRAME_UNCOMPRESSED(2) uvc_frame_yuv_480p = {
++	.bLength		= UVC_DT_FRAME_UNCOMPRESSED_SIZE(2),
+ 	.bDescriptorType	= USB_DT_CS_INTERFACE,
+ 	.bDescriptorSubType	= UVC_VS_FRAME_UNCOMPRESSED,
+ 	.bFrameIndex		= 1,
+ 	.bmCapabilities		= 0,
+-	.wWidth			= cpu_to_le16(UVCG_WIDTH_360P),
+-	.wHeight		= cpu_to_le16(UVCG_HEIGHT_360P),
+-	.dwMinBitRate		= cpu_to_le32(UVCG_MIN_BITRATE_360P),
+-	.dwMaxBitRate		= cpu_to_le32(UVCG_MAX_BITRATE_360P),
+-	.dwMaxVideoFrameBufferSize	= cpu_to_le32(UVCG_MAX_VIDEO_FB_SZ_360P),
+-	.dwDefaultFrameInterval	= cpu_to_le32(UVCG_DEFAULT_FRM_INTERV_360P),
+-	.bFrameIntervalType	= 3,
+-	.dwFrameInterval[0]	= cpu_to_le32(UVCG_FRM_INTERV_0_360P),
+-	.dwFrameInterval[1]	= cpu_to_le32(UVCG_FRM_INTERV_1_360P),
+-	.dwFrameInterval[2]	= cpu_to_le32(UVCG_FRM_INTERV_2_360P),
+-};
+-
+-static u32 uvcg_frame_yuv_360p_dw_frame_interval[] = {
+-	[0] = UVCG_FRM_INTERV_0_360P,
+-	[1] = UVCG_FRM_INTERV_1_360P,
+-	[2] = UVCG_FRM_INTERV_2_360P,
++	.wWidth			= cpu_to_le16(UVCG_WIDTH_480P),
++	.wHeight		= cpu_to_le16(UVCG_HEIGHT_480P),
++	.dwMinBitRate		= cpu_to_le32(UVCG_MIN_BITRATE_480P),
++	.dwMaxBitRate		= cpu_to_le32(UVCG_MAX_BITRATE_480P),
++	.dwMaxVideoFrameBufferSize	= cpu_to_le32(UVCG_MAX_VIDEO_FB_SZ_480P),
++	.dwDefaultFrameInterval	= cpu_to_le32(UVCG_FRM_INTERV_30FPS),
++	.bFrameIntervalType	= 2,
++	.dwFrameInterval[0]	= cpu_to_le32(UVCG_FRM_INTERV_30FPS),
++	.dwFrameInterval[1]	= cpu_to_le32(UVCG_FRM_INTERV_15FPS),
++};
++
++static u32 uvcg_frame_yuv_common_dw_frame_interval[] = {
++	[0] = UVCG_FRM_INTERV_30FPS,
++	[1] = UVCG_FRM_INTERV_15FPS,
+ };
+ 
+-static const struct uvcg_frame uvcg_frame_yuv_360p = {
++static const struct uvcg_frame uvcg_frame_yuv_480p = {
+ 	.fmt_type		= UVCG_UNCOMPRESSED,
+ 	.frame = {
+-		.b_length			= UVC_DT_FRAME_UNCOMPRESSED_SIZE(3),
++		.b_length			= UVC_DT_FRAME_UNCOMPRESSED_SIZE(2),
+ 		.b_descriptor_type		= USB_DT_CS_INTERFACE,
+ 		.b_descriptor_subtype		= UVC_VS_FRAME_UNCOMPRESSED,
+ 		.b_frame_index			= 1,
+ 		.bm_capabilities		= 0,
+-		.w_width			= UVCG_WIDTH_360P,
+-		.w_height			= UVCG_HEIGHT_360P,
+-		.dw_min_bit_rate		= UVCG_MIN_BITRATE_360P,
+-		.dw_max_bit_rate		= UVCG_MAX_BITRATE_360P,
+-		.dw_max_video_frame_buffer_size	= UVCG_MAX_VIDEO_FB_SZ_360P,
+-		.dw_default_frame_interval	= UVCG_DEFAULT_FRM_INTERV_360P,
+-		.b_frame_interval_type		= 3,
++		.w_width			= UVCG_WIDTH_480P,
++		.w_height			= UVCG_HEIGHT_480P,
++		.dw_min_bit_rate		= UVCG_MIN_BITRATE_480P,
++		.dw_max_bit_rate		= UVCG_MAX_BITRATE_480P,
++		.dw_max_video_frame_buffer_size	= UVCG_MAX_VIDEO_FB_SZ_480P,
++		.dw_default_frame_interval	= UVCG_FRM_INTERV_30FPS,
++		.b_frame_interval_type		= 2,
+ 	},
+-	.dw_frame_interval	= uvcg_frame_yuv_360p_dw_frame_interval,
++	.dw_frame_interval	= uvcg_frame_yuv_common_dw_frame_interval,
+ };
+ 
+-static struct uvcg_frame_ptr uvcg_frame_ptr_yuv_360p = {
+-	.frm = (struct uvcg_frame *)&uvcg_frame_yuv_360p,
++static struct uvcg_frame_ptr uvcg_frame_ptr_yuv_480p = {
++	.frm = (struct uvcg_frame *)&uvcg_frame_yuv_480p,
+ };
++
++/* Frame 2: 1280x720 YUYV @ 30fps / 15fps */
+ #define UVCG_WIDTH_720P			1280
+ #define UVCG_HEIGHT_720P		720
+-#define UVCG_MIN_BITRATE_720P		29491200
+-#define UVCG_MAX_BITRATE_720P		29491200
++#define UVCG_MIN_BITRATE_720P		221184000
++#define UVCG_MAX_BITRATE_720P		442368000
+ #define UVCG_MAX_VIDEO_FB_SZ_720P	1843200
+-#define UVCG_FRM_INTERV_0_720P		5000000
+-#define UVCG_DEFAULT_FRM_INTERV_720P	UVCG_FRM_INTERV_0_720P
+ 
+-static const struct UVC_FRAME_UNCOMPRESSED(1) uvc_frame_yuv_720p = {
+-	.bLength		= UVC_DT_FRAME_UNCOMPRESSED_SIZE(1),
++static const struct UVC_FRAME_UNCOMPRESSED(2) uvc_frame_yuv_720p = {
++	.bLength		= UVC_DT_FRAME_UNCOMPRESSED_SIZE(2),
+ 	.bDescriptorType	= USB_DT_CS_INTERFACE,
+ 	.bDescriptorSubType	= UVC_VS_FRAME_UNCOMPRESSED,
+ 	.bFrameIndex		= 2,
+@@ -275,19 +270,16 @@
+ 	.dwMinBitRate		= cpu_to_le32(UVCG_MIN_BITRATE_720P),
+ 	.dwMaxBitRate		= cpu_to_le32(UVCG_MAX_BITRATE_720P),
+ 	.dwMaxVideoFrameBufferSize	= cpu_to_le32(UVCG_MAX_VIDEO_FB_SZ_720P),
+-	.dwDefaultFrameInterval	= cpu_to_le32(UVCG_DEFAULT_FRM_INTERV_720P),
+-	.bFrameIntervalType	= 1,
+-	.dwFrameInterval[0]	= cpu_to_le32(UVCG_FRM_INTERV_0_720P),
+-};
+-
+-static u32 uvcg_frame_yuv_720p_dw_frame_interval[] = {
+-	[0] = UVCG_FRM_INTERV_0_720P,
++	.dwDefaultFrameInterval	= cpu_to_le32(UVCG_FRM_INTERV_30FPS),
++	.bFrameIntervalType	= 2,
++	.dwFrameInterval[0]	= cpu_to_le32(UVCG_FRM_INTERV_30FPS),
++	.dwFrameInterval[1]	= cpu_to_le32(UVCG_FRM_INTERV_15FPS),
+ };
+ 
+ static const struct uvcg_frame uvcg_frame_yuv_720p = {
+ 	.fmt_type		= UVCG_UNCOMPRESSED,
+ 	.frame = {
+-		.b_length			= UVC_DT_FRAME_UNCOMPRESSED_SIZE(1),
++		.b_length			= UVC_DT_FRAME_UNCOMPRESSED_SIZE(2),
+ 		.b_descriptor_type		= USB_DT_CS_INTERFACE,
+ 		.b_descriptor_subtype		= UVC_VS_FRAME_UNCOMPRESSED,
+ 		.b_frame_index			= 2,
+@@ -297,132 +289,155 @@
+ 		.dw_min_bit_rate		= UVCG_MIN_BITRATE_720P,
+ 		.dw_max_bit_rate		= UVCG_MAX_BITRATE_720P,
+ 		.dw_max_video_frame_buffer_size	= UVCG_MAX_VIDEO_FB_SZ_720P,
+-		.dw_default_frame_interval	= UVCG_DEFAULT_FRM_INTERV_720P,
+-		.b_frame_interval_type		= 1,
++		.dw_default_frame_interval	= UVCG_FRM_INTERV_30FPS,
++		.b_frame_interval_type		= 2,
+ 	},
+-	.dw_frame_interval	= uvcg_frame_yuv_720p_dw_frame_interval,
++	.dw_frame_interval	= uvcg_frame_yuv_common_dw_frame_interval,
+ };
+ 
+ static struct uvcg_frame_ptr uvcg_frame_ptr_yuv_720p = {
+ 	.frm = (struct uvcg_frame *)&uvcg_frame_yuv_720p,
+ };
+ 
+-static struct uvcg_mjpeg uvcg_format_mjpeg = {
+-	.fmt = {
+-		.type			= UVCG_MJPEG,
+-		/* add to .frames and fill .num_frames at runtime */
+-		.color_matching		= (struct uvcg_color_matching *)&uvcg_color_matching,
+-	},
+-	.desc = {
+-		.bLength		= UVC_DT_FORMAT_MJPEG_SIZE,
+-		.bDescriptorType	= USB_DT_CS_INTERFACE,
+-		.bDescriptorSubType	= UVC_VS_FORMAT_MJPEG,
+-		.bFormatIndex		= 2,
+-		.bNumFrameDescriptors	= 2,
+-		.bmFlags		= 0,
+-		.bDefaultFrameIndex	= 1,
+-		.bAspectRatioX		= 0,
+-		.bAspectRatioY		= 0,
+-		.bmInterlaceFlags	= 0,
+-		.bCopyProtect		= 0,
+-	},
+-};
+-
+-static struct uvcg_format_ptr uvcg_format_ptr_mjpeg = {
+-	.fmt = &uvcg_format_mjpeg.fmt,
+-};
+-
+-DECLARE_UVC_FRAME_MJPEG(1);
+-DECLARE_UVC_FRAME_MJPEG(3);
++/* Frame 3: 640x360 YUYV @ 30fps / 15fps */
++#define UVCG_WIDTH_360P			640
++#define UVCG_HEIGHT_360P		360
++#define UVCG_MIN_BITRATE_360P		55296000
++#define UVCG_MAX_BITRATE_360P		110592000
++#define UVCG_MAX_VIDEO_FB_SZ_360P	460800
+ 
+-static const struct UVC_FRAME_MJPEG(3) uvc_frame_mjpg_360p = {
+-	.bLength		= UVC_DT_FRAME_MJPEG_SIZE(3),
++static const struct UVC_FRAME_UNCOMPRESSED(2) uvc_frame_yuv_360p = {
++	.bLength		= UVC_DT_FRAME_UNCOMPRESSED_SIZE(2),
+ 	.bDescriptorType	= USB_DT_CS_INTERFACE,
+-	.bDescriptorSubType	= UVC_VS_FRAME_MJPEG,
+-	.bFrameIndex		= 1,
++	.bDescriptorSubType	= UVC_VS_FRAME_UNCOMPRESSED,
++	.bFrameIndex		= 3,
+ 	.bmCapabilities		= 0,
+ 	.wWidth			= cpu_to_le16(UVCG_WIDTH_360P),
+ 	.wHeight		= cpu_to_le16(UVCG_HEIGHT_360P),
+ 	.dwMinBitRate		= cpu_to_le32(UVCG_MIN_BITRATE_360P),
+ 	.dwMaxBitRate		= cpu_to_le32(UVCG_MAX_BITRATE_360P),
+ 	.dwMaxVideoFrameBufferSize	= cpu_to_le32(UVCG_MAX_VIDEO_FB_SZ_360P),
+-	.dwDefaultFrameInterval	= cpu_to_le32(UVCG_DEFAULT_FRM_INTERV_360P),
+-	.bFrameIntervalType	= 3,
+-	.dwFrameInterval[0]	= cpu_to_le32(UVCG_FRM_INTERV_0_360P),
+-	.dwFrameInterval[1]	= cpu_to_le32(UVCG_FRM_INTERV_1_360P),
+-	.dwFrameInterval[2]	= cpu_to_le32(UVCG_FRM_INTERV_2_360P),
++	.dwDefaultFrameInterval	= cpu_to_le32(UVCG_FRM_INTERV_30FPS),
++	.bFrameIntervalType	= 2,
++	.dwFrameInterval[0]	= cpu_to_le32(UVCG_FRM_INTERV_30FPS),
++	.dwFrameInterval[1]	= cpu_to_le32(UVCG_FRM_INTERV_15FPS),
+ };
+ 
+-static u32 uvcg_frame_mjpeg_360p_dw_frame_interval[] = {
+-	[0] = UVCG_FRM_INTERV_0_360P,
+-	[1] = UVCG_FRM_INTERV_1_360P,
+-	[2] = UVCG_FRM_INTERV_2_360P,
+-};
+-
+-static const struct uvcg_frame uvcg_frame_mjpeg_360p = {
+-	.fmt_type		= UVCG_MJPEG,
++static const struct uvcg_frame uvcg_frame_yuv_360p = {
++	.fmt_type		= UVCG_UNCOMPRESSED,
+ 	.frame = {
+-		.b_length			= UVC_DT_FRAME_MJPEG_SIZE(3),
++		.b_length			= UVC_DT_FRAME_UNCOMPRESSED_SIZE(2),
+ 		.b_descriptor_type		= USB_DT_CS_INTERFACE,
+-		.b_descriptor_subtype		= UVC_VS_FRAME_MJPEG,
+-		.b_frame_index			= 1,
++		.b_descriptor_subtype		= UVC_VS_FRAME_UNCOMPRESSED,
++		.b_frame_index			= 3,
+ 		.bm_capabilities		= 0,
+ 		.w_width			= UVCG_WIDTH_360P,
+ 		.w_height			= UVCG_HEIGHT_360P,
+ 		.dw_min_bit_rate		= UVCG_MIN_BITRATE_360P,
+ 		.dw_max_bit_rate		= UVCG_MAX_BITRATE_360P,
+ 		.dw_max_video_frame_buffer_size	= UVCG_MAX_VIDEO_FB_SZ_360P,
+-		.dw_default_frame_interval	= UVCG_DEFAULT_FRM_INTERV_360P,
+-		.b_frame_interval_type		= 3,
++		.dw_default_frame_interval	= UVCG_FRM_INTERV_30FPS,
++		.b_frame_interval_type		= 2,
+ 	},
+-	.dw_frame_interval	= uvcg_frame_mjpeg_360p_dw_frame_interval,
++	.dw_frame_interval	= uvcg_frame_yuv_common_dw_frame_interval,
+ };
+ 
+-static struct uvcg_frame_ptr uvcg_frame_ptr_mjpeg_360p = {
+-	.frm = (struct uvcg_frame *)&uvcg_frame_mjpeg_360p,
++static struct uvcg_frame_ptr uvcg_frame_ptr_yuv_360p = {
++	.frm = (struct uvcg_frame *)&uvcg_frame_yuv_360p,
+ };
+ 
+-static const struct UVC_FRAME_MJPEG(1) uvc_frame_mjpg_720p = {
+-	.bLength		= UVC_DT_FRAME_MJPEG_SIZE(1),
++/* Frame 4: 1920x1080 YUYV @ 30fps / 15fps */
++#define UVCG_WIDTH_1080P		1920
++#define UVCG_HEIGHT_1080P		1080
++#define UVCG_MIN_BITRATE_1080P		497664000
++#define UVCG_MAX_BITRATE_1080P		995328000
++#define UVCG_MAX_VIDEO_FB_SZ_1080P	4147200
++
++static const struct UVC_FRAME_UNCOMPRESSED(2) uvc_frame_yuv_1080p = {
++	.bLength		= UVC_DT_FRAME_UNCOMPRESSED_SIZE(2),
+ 	.bDescriptorType	= USB_DT_CS_INTERFACE,
+-	.bDescriptorSubType	= UVC_VS_FRAME_MJPEG,
+-	.bFrameIndex		= 2,
++	.bDescriptorSubType	= UVC_VS_FRAME_UNCOMPRESSED,
++	.bFrameIndex		= 4,
+ 	.bmCapabilities		= 0,
+-	.wWidth			= cpu_to_le16(UVCG_WIDTH_720P),
+-	.wHeight		= cpu_to_le16(UVCG_HEIGHT_720P),
+-	.dwMinBitRate		= cpu_to_le32(UVCG_MIN_BITRATE_720P),
+-	.dwMaxBitRate		= cpu_to_le32(UVCG_MAX_BITRATE_720P),
+-	.dwMaxVideoFrameBufferSize	= cpu_to_le32(UVCG_MAX_VIDEO_FB_SZ_720P),
+-	.dwDefaultFrameInterval	= cpu_to_le32(UVCG_DEFAULT_FRM_INTERV_720P),
+-	.bFrameIntervalType	= 1,
+-	.dwFrameInterval[0]	= cpu_to_le32(UVCG_FRM_INTERV_0_720P),
++	.wWidth			= cpu_to_le16(UVCG_WIDTH_1080P),
++	.wHeight		= cpu_to_le16(UVCG_HEIGHT_1080P),
++	.dwMinBitRate		= cpu_to_le32(UVCG_MIN_BITRATE_1080P),
++	.dwMaxBitRate		= cpu_to_le32(UVCG_MAX_BITRATE_1080P),
++	.dwMaxVideoFrameBufferSize	= cpu_to_le32(UVCG_MAX_VIDEO_FB_SZ_1080P),
++	.dwDefaultFrameInterval	= cpu_to_le32(UVCG_FRM_INTERV_30FPS),
++	.bFrameIntervalType	= 2,
++	.dwFrameInterval[0]	= cpu_to_le32(UVCG_FRM_INTERV_30FPS),
++	.dwFrameInterval[1]	= cpu_to_le32(UVCG_FRM_INTERV_15FPS),
+ };
+ 
+-static u32 uvcg_frame_mjpeg_720p_dw_frame_interval[] = {
+-	[0] = UVCG_FRM_INTERV_0_720P,
++static const struct uvcg_frame uvcg_frame_yuv_1080p = {
++	.fmt_type		= UVCG_UNCOMPRESSED,
++	.frame = {
++		.b_length			= UVC_DT_FRAME_UNCOMPRESSED_SIZE(2),
++		.b_descriptor_type		= USB_DT_CS_INTERFACE,
++		.b_descriptor_subtype		= UVC_VS_FRAME_UNCOMPRESSED,
++		.b_frame_index			= 4,
++		.bm_capabilities		= 0,
++		.w_width			= UVCG_WIDTH_1080P,
++		.w_height			= UVCG_HEIGHT_1080P,
++		.dw_min_bit_rate		= UVCG_MIN_BITRATE_1080P,
++		.dw_max_bit_rate		= UVCG_MAX_BITRATE_1080P,
++		.dw_max_video_frame_buffer_size	= UVCG_MAX_VIDEO_FB_SZ_1080P,
++		.dw_default_frame_interval	= UVCG_FRM_INTERV_30FPS,
++		.b_frame_interval_type		= 2,
++	},
++	.dw_frame_interval	= uvcg_frame_yuv_common_dw_frame_interval,
+ };
+ 
+-static const struct uvcg_frame uvcg_frame_mjpeg_720p = {
+-	.fmt_type		= UVCG_MJPEG,
++static struct uvcg_frame_ptr uvcg_frame_ptr_yuv_1080p = {
++	.frm = (struct uvcg_frame *)&uvcg_frame_yuv_1080p,
++};
++
++/* Frame 5: 320x240 YUYV @ 30fps / 15fps */
++#define UVCG_WIDTH_240P			320
++#define UVCG_HEIGHT_240P		240
++#define UVCG_MIN_BITRATE_240P		18432000
++#define UVCG_MAX_BITRATE_240P		36864000
++#define UVCG_MAX_VIDEO_FB_SZ_240P	153600
++
++static const struct UVC_FRAME_UNCOMPRESSED(2) uvc_frame_yuv_240p = {
++	.bLength		= UVC_DT_FRAME_UNCOMPRESSED_SIZE(2),
++	.bDescriptorType	= USB_DT_CS_INTERFACE,
++	.bDescriptorSubType	= UVC_VS_FRAME_UNCOMPRESSED,
++	.bFrameIndex		= 5,
++	.bmCapabilities		= 0,
++	.wWidth			= cpu_to_le16(UVCG_WIDTH_240P),
++	.wHeight		= cpu_to_le16(UVCG_HEIGHT_240P),
++	.dwMinBitRate		= cpu_to_le32(UVCG_MIN_BITRATE_240P),
++	.dwMaxBitRate		= cpu_to_le32(UVCG_MAX_BITRATE_240P),
++	.dwMaxVideoFrameBufferSize	= cpu_to_le32(UVCG_MAX_VIDEO_FB_SZ_240P),
++	.dwDefaultFrameInterval	= cpu_to_le32(UVCG_FRM_INTERV_30FPS),
++	.bFrameIntervalType	= 2,
++	.dwFrameInterval[0]	= cpu_to_le32(UVCG_FRM_INTERV_30FPS),
++	.dwFrameInterval[1]	= cpu_to_le32(UVCG_FRM_INTERV_15FPS),
++};
++
++static const struct uvcg_frame uvcg_frame_yuv_240p = {
++	.fmt_type		= UVCG_UNCOMPRESSED,
+ 	.frame = {
+-		.b_length			= UVC_DT_FRAME_MJPEG_SIZE(1),
++		.b_length			= UVC_DT_FRAME_UNCOMPRESSED_SIZE(2),
+ 		.b_descriptor_type		= USB_DT_CS_INTERFACE,
+-		.b_descriptor_subtype		= UVC_VS_FRAME_MJPEG,
+-		.b_frame_index			= 2,
++		.b_descriptor_subtype		= UVC_VS_FRAME_UNCOMPRESSED,
++		.b_frame_index			= 5,
+ 		.bm_capabilities		= 0,
+-		.w_width			= UVCG_WIDTH_720P,
+-		.w_height			= UVCG_HEIGHT_720P,
+-		.dw_min_bit_rate		= UVCG_MIN_BITRATE_720P,
+-		.dw_max_bit_rate		= UVCG_MAX_BITRATE_720P,
+-		.dw_max_video_frame_buffer_size	= UVCG_MAX_VIDEO_FB_SZ_720P,
+-		.dw_default_frame_interval	= UVCG_DEFAULT_FRM_INTERV_720P,
+-		.b_frame_interval_type		= 1,
++		.w_width			= UVCG_WIDTH_240P,
++		.w_height			= UVCG_HEIGHT_240P,
++		.dw_min_bit_rate		= UVCG_MIN_BITRATE_240P,
++		.dw_max_bit_rate		= UVCG_MAX_BITRATE_240P,
++		.dw_max_video_frame_buffer_size	= UVCG_MAX_VIDEO_FB_SZ_240P,
++		.dw_default_frame_interval	= UVCG_FRM_INTERV_30FPS,
++		.b_frame_interval_type		= 2,
+ 	},
+-	.dw_frame_interval	= uvcg_frame_mjpeg_720p_dw_frame_interval,
++	.dw_frame_interval	= uvcg_frame_yuv_common_dw_frame_interval,
+ };
+ 
+-static struct uvcg_frame_ptr uvcg_frame_ptr_mjpeg_720p = {
+-	.frm = (struct uvcg_frame *)&uvcg_frame_mjpeg_720p,
++static struct uvcg_frame_ptr uvcg_frame_ptr_yuv_240p = {
++	.frm = (struct uvcg_frame *)&uvcg_frame_yuv_240p,
+ };
+ 
+ static struct uvcg_streaming_header uvcg_streaming_header = {
+@@ -447,12 +462,11 @@
+ static const struct uvc_descriptor_header * const uvc_fs_streaming_cls[] = {
+ 	(const struct uvc_descriptor_header *) &uvc_input_header,
+ 	(const struct uvc_descriptor_header *) &uvcg_format_yuv.desc,
+-	(const struct uvc_descriptor_header *) &uvc_frame_yuv_360p,
++	(const struct uvc_descriptor_header *) &uvc_frame_yuv_480p,
+ 	(const struct uvc_descriptor_header *) &uvc_frame_yuv_720p,
+-	(const struct uvc_descriptor_header *) &uvcg_color_matching.desc,
+-	(const struct uvc_descriptor_header *) &uvcg_format_mjpeg.desc,
+-	(const struct uvc_descriptor_header *) &uvc_frame_mjpg_360p,
+-	(const struct uvc_descriptor_header *) &uvc_frame_mjpg_720p,
++	(const struct uvc_descriptor_header *) &uvc_frame_yuv_360p,
++	(const struct uvc_descriptor_header *) &uvc_frame_yuv_1080p,
++	(const struct uvc_descriptor_header *) &uvc_frame_yuv_240p,
+ 	(const struct uvc_descriptor_header *) &uvcg_color_matching.desc,
+ 	NULL,
+ };
+@@ -460,12 +474,11 @@
+ static const struct uvc_descriptor_header * const uvc_hs_streaming_cls[] = {
+ 	(const struct uvc_descriptor_header *) &uvc_input_header,
+ 	(const struct uvc_descriptor_header *) &uvcg_format_yuv.desc,
+-	(const struct uvc_descriptor_header *) &uvc_frame_yuv_360p,
++	(const struct uvc_descriptor_header *) &uvc_frame_yuv_480p,
+ 	(const struct uvc_descriptor_header *) &uvc_frame_yuv_720p,
+-	(const struct uvc_descriptor_header *) &uvcg_color_matching.desc,
+-	(const struct uvc_descriptor_header *) &uvcg_format_mjpeg.desc,
+-	(const struct uvc_descriptor_header *) &uvc_frame_mjpg_360p,
+-	(const struct uvc_descriptor_header *) &uvc_frame_mjpg_720p,
++	(const struct uvc_descriptor_header *) &uvc_frame_yuv_360p,
++	(const struct uvc_descriptor_header *) &uvc_frame_yuv_1080p,
++	(const struct uvc_descriptor_header *) &uvc_frame_yuv_240p,
+ 	(const struct uvc_descriptor_header *) &uvcg_color_matching.desc,
+ 	NULL,
+ };
+@@ -473,12 +486,11 @@
+ static const struct uvc_descriptor_header * const uvc_ss_streaming_cls[] = {
+ 	(const struct uvc_descriptor_header *) &uvc_input_header,
+ 	(const struct uvc_descriptor_header *) &uvcg_format_yuv.desc,
+-	(const struct uvc_descriptor_header *) &uvc_frame_yuv_360p,
++	(const struct uvc_descriptor_header *) &uvc_frame_yuv_480p,
+ 	(const struct uvc_descriptor_header *) &uvc_frame_yuv_720p,
+-	(const struct uvc_descriptor_header *) &uvcg_color_matching.desc,
+-	(const struct uvc_descriptor_header *) &uvcg_format_mjpeg.desc,
+-	(const struct uvc_descriptor_header *) &uvc_frame_mjpg_360p,
+-	(const struct uvc_descriptor_header *) &uvc_frame_mjpg_720p,
++	(const struct uvc_descriptor_header *) &uvc_frame_yuv_360p,
++	(const struct uvc_descriptor_header *) &uvc_frame_yuv_1080p,
++	(const struct uvc_descriptor_header *) &uvc_frame_yuv_240p,
+ 	(const struct uvc_descriptor_header *) &uvcg_color_matching.desc,
+ 	NULL,
+ };
+@@ -544,19 +556,16 @@
+ 	uvc_opts->ss_streaming = uvc_ss_streaming_cls;
+ 
+ 	INIT_LIST_HEAD(&uvcg_format_yuv.fmt.frames);
+-	list_add_tail(&uvcg_frame_ptr_yuv_360p.entry, &uvcg_format_yuv.fmt.frames);
++	list_add_tail(&uvcg_frame_ptr_yuv_480p.entry, &uvcg_format_yuv.fmt.frames);
+ 	list_add_tail(&uvcg_frame_ptr_yuv_720p.entry, &uvcg_format_yuv.fmt.frames);
+-	uvcg_format_yuv.fmt.num_frames = 2;
+-
+-	INIT_LIST_HEAD(&uvcg_format_mjpeg.fmt.frames);
+-	list_add_tail(&uvcg_frame_ptr_mjpeg_360p.entry, &uvcg_format_mjpeg.fmt.frames);
+-	list_add_tail(&uvcg_frame_ptr_mjpeg_720p.entry, &uvcg_format_mjpeg.fmt.frames);
+-	uvcg_format_mjpeg.fmt.num_frames = 2;
++	list_add_tail(&uvcg_frame_ptr_yuv_360p.entry, &uvcg_format_yuv.fmt.frames);
++	list_add_tail(&uvcg_frame_ptr_yuv_1080p.entry, &uvcg_format_yuv.fmt.frames);
++	list_add_tail(&uvcg_frame_ptr_yuv_240p.entry, &uvcg_format_yuv.fmt.frames);
++	uvcg_format_yuv.fmt.num_frames = 5;
+ 
+ 	INIT_LIST_HEAD(&uvcg_streaming_header.formats);
+ 	list_add_tail(&uvcg_format_ptr_yuv.entry, &uvcg_streaming_header.formats);
+-	list_add_tail(&uvcg_format_ptr_mjpeg.entry, &uvcg_streaming_header.formats);
+-	uvcg_streaming_header.num_fmt = 2;
++	uvcg_streaming_header.num_fmt = 1;
+ 
+ 	uvc_opts->header = &uvcg_streaming_header;
+ 

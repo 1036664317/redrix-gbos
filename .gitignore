@@ -1,0 +1,22 @@
+# Large binary images, build artifacts, and cloned upstream trees
+out/
+project-churro/
+redrix_dump/
+scripts.zip
+*.img
+*.img.gz
+*.gota
+*.kpart
+*.apk
+*.jks
+*.keystore
+
+# Compiled native binaries (rebuilt from source in CI / locally)
+ota/redrix_otad
+camera/redrix_ipu6_camd
+fingerprint/crosfp_redrix_hal
+
+# Python / OS noise
+__pycache__/
+*.pyc
+.DS_Store

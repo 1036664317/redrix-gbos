@@ -1,0 +1,9 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.churro.overlay.redrix.convertible">
+  <uses-sdk android:minSdkVersion="37" android:targetSdkVersion="37"/>
+  <application android:hasCode="false"/>
+  <overlay
+      android:targetPackage="android"
+      android:isStatic="true"
+      android:priority="100"/>
+</manifest>

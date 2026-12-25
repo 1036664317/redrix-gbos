@@ -1,0 +1,8 @@
+service vendor.redrix.ipu6_camd /vendor/bin/redrix_ipu6_camd
+    class late_start
+    user root
+    group root camera
+    disabled
+
+on boot
+    start vendor.redrix.ipu6_camd

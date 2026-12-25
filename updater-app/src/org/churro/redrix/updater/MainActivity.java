@@ -1,0 +1,813 @@
+package org.churro.redrix.updater;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.OpenableColumns;
+import android.text.InputType;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class MainActivity extends Activity {
+    private static final String DAEMON_BASE = "http://127.0.0.1:18080";
+    private static final String PREFS = "redrix_ota_prefs";
+    private static final String KEY_REPO = "github_repo";
+    private static final String KEY_MIRROR = "github_mirror";
+    private static final int REQ_PICK_GOTA = 1001;
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final ExecutorService bg = Executors.newSingleThreadExecutor();
+    private final ExecutorService pollBg = Executors.newSingleThreadExecutor();
+
+    private SharedPreferences prefs;
+    private volatile boolean transferring = false;
+    private String lastInstalledBuild = "";
+
+    private TextView tvDaemonState, tvFingerprint, tvLastResult, tvProgressMsg;
+    private ProgressBar progressBar;
+
+    private LinearLayout cardStaged, stagedEntriesBox;
+    private TextView tvStagedSummary;
+    private Button btnReboot, btnClear;
+
+    private EditText etRepo, etMirror;
+    private Button btnCheckGithub, btnPickLocal;
+    private TextView tvReleaseInfo;
+    private LinearLayout releaseAssetsBox;
+
+    private final Runnable pollTask = new Runnable() {
+        @Override
+        public void run() {
+            refreshDaemonStatus();
+            ui.postDelayed(this, 1800);
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        buildUi();
+        refreshDaemonStatus();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        ui.removeCallbacks(pollTask);
+        ui.post(pollTask);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        ui.removeCallbacks(pollTask);
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        ui.removeCallbacks(pollTask);
+        bg.shutdownNow();
+        pollBg.shutdownNow();
+    }
+
+    private int dp(int v) {
+        return (int) TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
+    }
+
+    private GradientDrawable roundBg(int fillColor, int strokeColor, int radiusDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(fillColor);
+        d.setCornerRadius(dp(radiusDp));
+        if (strokeColor != 0) d.setStroke(dp(1), strokeColor);
+        return d;
+    }
+
+    private LinearLayout makeCard(LinearLayout parent, String title) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(roundBg(0xFF1E293B, 0xFF334155, 14));
+        card.setPadding(dp(18), dp(16), dp(18), dp(16));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(14);
+        card.setLayoutParams(lp);
+
+        TextView tv = new TextView(this);
+        tv.setText(title);
+        tv.setTextColor(0xFFF8FAFC);
+        tv.setTextSize(16);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.bottomMargin = dp(10);
+        tv.setLayoutParams(tlp);
+        card.addView(tv);
+
+        parent.addView(card);
+        return card;
+    }
+
+    private TextView makeInfoText(LinearLayout parent, String text, int color) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextColor(color);
+        tv.setTextSize(13.5f);
+        tv.setLineSpacing(dp(3), 1f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(4);
+        tv.setLayoutParams(lp);
+        parent.addView(tv);
+        return tv;
+    }
+
+    private EditText makeInput(LinearLayout parent, String hint, String value) {
+        EditText et = new EditText(this);
+        et.setHint(hint);
+        et.setText(value);
+        et.setSingleLine(true);
+        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        et.setTextColor(0xFFF1F5F9);
+        et.setHintTextColor(0xFF64748B);
+        et.setTextSize(14);
+        et.setBackground(roundBg(0xFF0F172A, 0xFF475569, 8));
+        et.setPadding(dp(12), dp(10), dp(12), dp(10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(10);
+        et.setLayoutParams(lp);
+        parent.addView(et);
+        return et;
+    }
+
+    private Button makeButton(String text, int bgColor, int fgColor) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextColor(fgColor);
+        b.setTextSize(14);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setBackground(roundBg(bgColor, 0, 8));
+        b.setPadding(dp(16), dp(10), dp(16), dp(10));
+        return b;
+    }
+
+    private void buildUi() {
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(0xFF0F172A);
+        sv.setFillViewport(true);
+
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setGravity(Gravity.CENTER_HORIZONTAL);
+        outer.setPadding(dp(20), dp(24), dp(20), dp(32));
+        sv.addView(outer);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        int maxW = Math.min(getResources().getDisplayMetrics().widthPixels - dp(40), dp(780));
+        root.setLayoutParams(new LinearLayout.LayoutParams(
+                Math.max(maxW, dp(320)), LinearLayout.LayoutParams.WRAP_CONTENT));
+        outer.addView(root);
+
+        TextView title = new TextView(this);
+        title.setText("Googlebook OS 系统更新");
+        title.setTextColor(0xFFF8FAFC);
+        title.setTextSize(24);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        root.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText("HP Elite Dragonfly Chromebook (redrix) · GitHub 自动构建 + 无损 OTA（保留全部用户数据）");
+        sub.setTextColor(0xFF94A3B8);
+        sub.setTextSize(13);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        slp.topMargin = dp(4);
+        slp.bottomMargin = dp(18);
+        sub.setLayoutParams(slp);
+        root.addView(sub);
+
+        // Card 1: Current status
+        LinearLayout cStatus = makeCard(root, "本机 OTA 引擎状态");
+        tvDaemonState = makeInfoText(cStatus, "状态：正在连接本地 redrix_otad (127.0.0.1:18080)...", 0xFF38BDF8);
+        tvFingerprint = makeInfoText(cStatus, "系统版本：-", 0xFFCBD5E1);
+        tvLastResult = makeInfoText(cStatus, "上次安装：-", 0xFFCBD5E1);
+        tvProgressMsg = makeInfoText(cStatus, "", 0xFF94A3B8);
+
+        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setMax(100);
+        progressBar.setProgress(0);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(10));
+        plp.topMargin = dp(6);
+        progressBar.setLayoutParams(plp);
+        cStatus.addView(progressBar);
+
+        // Card 2: Staged OTA ready to install
+        cardStaged = makeCard(root, "待重启安装的更新包（已通过 SSD 回读校验）");
+        cardStaged.setVisibility(View.GONE);
+        tvStagedSummary = makeInfoText(cardStaged, "", 0xFF86EFAC);
+        stagedEntriesBox = new LinearLayout(this);
+        stagedEntriesBox.setOrientation(LinearLayout.VERTICAL);
+        cardStaged.addView(stagedEntriesBox);
+
+        LinearLayout stagedBtns = new LinearLayout(this);
+        stagedBtns.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams sblp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        sblp.topMargin = dp(12);
+        stagedBtns.setLayoutParams(sblp);
+
+        btnReboot = makeButton("立即重启并无损安装", 0xFF22C55E, 0xFF0F172A);
+        btnReboot.setOnClickListener(v -> confirmAndReboot());
+        stagedBtns.addView(btnReboot);
+
+        btnClear = makeButton("取消暂存", 0xFF475569, 0xFFFFFFFF);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        clp.leftMargin = dp(10);
+        btnClear.setLayoutParams(clp);
+        btnClear.setOnClickListener(v -> clearStaged());
+        stagedBtns.addView(btnClear);
+        cardStaged.addView(stagedBtns);
+
+        // Card 3: GitHub Releases Online Update
+        LinearLayout cGithub = makeCard(root, "在线检查更新（GitHub Releases）");
+        makeInfoText(cGithub, "GitHub 仓库（owner/repo）：", 0xFF94A3B8);
+        etRepo = makeInput(cGithub, "例如：yourname/redrix-gbos-ota", prefs.getString(KEY_REPO, ""));
+        makeInfoText(cGithub, "下载镜像前缀（可选，留空直连并自动走系统 VPN/代理）：", 0xFF94A3B8);
+        etMirror = makeInput(cGithub, "例如：https://ghfast.top/（留空直连）", prefs.getString(KEY_MIRROR, ""));
+
+        btnCheckGithub = makeButton("检查 GitHub 最新版本", 0xFF38BDF8, 0xFF0F172A);
+        btnCheckGithub.setOnClickListener(v -> checkGithubRelease());
+        cGithub.addView(btnCheckGithub);
+
+        tvReleaseInfo = makeInfoText(cGithub, "点击上方按钮检查 GitHub Actions 自动构建发布的最新版本。", 0xFF94A3B8);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = dp(12);
+        tvReleaseInfo.setLayoutParams(rlp);
+
+        releaseAssetsBox = new LinearLayout(this);
+        releaseAssetsBox.setOrientation(LinearLayout.VERTICAL);
+        cGithub.addView(releaseAssetsBox);
+
+        // Card 4: Manual Local .gota Update & Web UI
+        LinearLayout cLocal = makeCard(root, "手动本地更新 / 网页管理端");
+        makeInfoText(cLocal, "如果你已手动下载 .gota 更新包到本机，可直接选择文件写入暂存区并无损更新。", 0xFF94A3B8);
+
+        LinearLayout localBtns = new LinearLayout(this);
+        localBtns.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams lblp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lblp.topMargin = dp(8);
+        localBtns.setLayoutParams(lblp);
+
+        btnPickLocal = makeButton("选择本地 .gota 文件", 0xFF38BDF8, 0xFF0F172A);
+        btnPickLocal.setOnClickListener(v -> pickLocalGota());
+        localBtns.addView(btnPickLocal);
+
+        Button btnWeb = makeButton("打开 18080 网页端", 0xFF475569, 0xFFFFFFFF);
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        wlp.leftMargin = dp(10);
+        btnWeb.setLayoutParams(wlp);
+        btnWeb.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(DAEMON_BASE + "/"))));
+        localBtns.addView(btnWeb);
+        cLocal.addView(localBtns);
+
+        setContentView(sv);
+    }
+
+    private void refreshDaemonStatus() {
+        pollBg.execute(() -> {
+            try {
+                String body = httpGetString(DAEMON_BASE + "/api/status", 3000);
+                JSONObject d = new JSONObject(body);
+                ui.post(() -> applyStatusJson(d));
+            } catch (Exception e) {
+                ui.post(() -> {
+                    if (!transferring) {
+                        tvDaemonState.setText("状态：未连接到 redrix_otad (127.0.0.1:18080) — 请确认已完成 OTA 引导安装");
+                        tvDaemonState.setTextColor(0xFFEF4444);
+                    }
+                });
+            }
+        });
+    }
+
+    private void applyStatusJson(JSONObject d) {
+        tvFingerprint.setText("系统版本：" + d.optString("fingerprint", "-"));
+        JSONObject lr = d.optJSONObject("last_result");
+        if (lr != null && lr.optBoolean("present", false)) {
+            lastInstalledBuild = lr.optString("build_id", "");
+            tvLastResult.setText("上次安装：" + lr.optString("status") + " · " + lastInstalledBuild
+                    + " (" + lr.optString("message") + ")");
+        } else {
+            tvLastResult.setText("上次安装：尚无 OTA 安装记录");
+        }
+
+        if (!transferring) {
+            String st = d.optString("state", "idle");
+            String msg = d.optString("message", "");
+            long done = d.optLong("bytes_done", 0);
+            long total = d.optLong("bytes_total", 0);
+            tvDaemonState.setText("状态：[" + st + "] " + msg);
+            if ("ready".equals(st)) tvDaemonState.setTextColor(0xFF22C55E);
+            else if ("error".equals(st)) tvDaemonState.setTextColor(0xFFEF4444);
+            else tvDaemonState.setTextColor(0xFF38BDF8);
+            int pct = total > 0 ? (int) Math.min(100, done * 100 / total) : ("ready".equals(st) ? 100 : 0);
+            progressBar.setProgress(pct);
+            tvProgressMsg.setText(total > 0 ? String.format(Locale.US, "%.1f / %.1f MiB (%d%%)",
+                    done / 1048576.0, total / 1048576.0, pct) : "");
+        }
+
+        JSONObject staged = d.optJSONObject("staged");
+        if (staged != null && staged.optBoolean("present", false)) {
+            cardStaged.setVisibility(View.VISIBLE);
+            tvStagedSummary.setText(String.format(Locale.US,
+                    "Build ID：%s\n说明：%s\n有效载荷：%.2f MiB",
+                    staged.optString("build_id"),
+                    staged.optString("description"),
+                    staged.optLong("payload_bytes") / 1048576.0));
+            stagedEntriesBox.removeAllViews();
+            JSONArray arr = staged.optJSONArray("entries");
+            if (arr != null) {
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject e = arr.optJSONObject(i);
+                    if (e == null) continue;
+                    makeInfoText(stagedEntriesBox, String.format(Locale.US,
+                            "• [%s] %s (%.2f MiB, %s)",
+                            e.optString("type"), e.optString("name"),
+                            e.optLong("raw_size") / 1048576.0, e.optString("comp")), 0xFFCBD5E1);
+                }
+            }
+        } else {
+            cardStaged.setVisibility(View.GONE);
+        }
+    }
+
+    private void checkGithubRelease() {
+        String repo = etRepo.getText().toString().trim();
+        String mirror = etMirror.getText().toString().trim();
+        if (repo.startsWith("https://github.com/")) {
+            repo = repo.substring("https://github.com/".length());
+        }
+        while (repo.endsWith("/")) repo = repo.substring(0, repo.length() - 1);
+        if (!repo.contains("/")) {
+            toast("请输入正确的 GitHub 仓库，格式：owner/repo");
+            return;
+        }
+        prefs.edit().putString(KEY_REPO, repo).putString(KEY_MIRROR, mirror).apply();
+
+        final String finalRepo = repo;
+        final String finalMirror = mirror;
+        btnCheckGithub.setEnabled(false);
+        tvReleaseInfo.setText("正在向 GitHub 查询 " + finalRepo + " 最新 Release...");
+        tvReleaseInfo.setTextColor(0xFF38BDF8);
+        releaseAssetsBox.removeAllViews();
+
+        bg.execute(() -> {
+            try {
+                String apiUrl = "https://api.github.com/repos/" + finalRepo + "/releases/latest";
+                String resp = httpGetString(apiUrl, 15000);
+                JSONObject rel = new JSONObject(resp);
+                String tag = rel.optString("tag_name", "");
+                String name = rel.optString("name", tag);
+                String pub = rel.optString("published_at", "");
+                String body = rel.optString("body", "");
+                JSONArray assets = rel.optJSONArray("assets");
+
+                List<JSONObject> gotas = new ArrayList<>();
+                if (assets != null) {
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject a = assets.optJSONObject(i);
+                        if (a != null && a.optString("name").endsWith(".gota")) {
+                            gotas.add(a);
+                        }
+                    }
+                }
+
+                ui.post(() -> {
+                    btnCheckGithub.setEnabled(true);
+                    boolean isSame = !lastInstalledBuild.isEmpty() && lastInstalledBuild.equals(tag);
+                    String statusTag = isSame ? "（本机已是此版本）" : "（可更新）";
+                    StringBuilder sb = new StringBuilder();
+                    sb.append("最新版本：").append(name).append(" [").append(tag).append("] ").append(statusTag).append("\n");
+                    sb.append("发布时间：").append(pub);
+                    if (!body.isEmpty()) {
+                        String trimmed = body.length() > 500 ? body.substring(0, 500) + "..." : body;
+                        sb.append("\n更新说明：\n").append(trimmed);
+                    }
+                    tvReleaseInfo.setText(sb.toString());
+                    tvReleaseInfo.setTextColor(isSame ? 0xFF94A3B8 : 0xFF86EFAC);
+
+                    releaseAssetsBox.removeAllViews();
+                    if (gotas.isEmpty()) {
+                        makeInfoText(releaseAssetsBox, "该 Release 中未找到 .gota 更新包。", 0xFFF59E0B);
+                        return;
+                    }
+                    for (JSONObject a : gotas) {
+                        String aname = a.optString("name");
+                        long asize = a.optLong("size");
+                        String dlUrl = a.optString("browser_download_url");
+                        if (!finalMirror.isEmpty()) {
+                            String pref = finalMirror.endsWith("/") ? finalMirror : (finalMirror + "/");
+                            dlUrl = pref + dlUrl;
+                        }
+                        addAssetRow(aname, asize, dlUrl);
+                    }
+                });
+            } catch (Exception e) {
+                ui.post(() -> {
+                    btnCheckGithub.setEnabled(true);
+                    tvReleaseInfo.setText("检查更新失败：" + e.getMessage() + "\n（请确认仓库已公开且已发布 Release，或检查网络/代理）");
+                    tvReleaseInfo.setTextColor(0xFFEF4444);
+                });
+            }
+        });
+    }
+
+    private void addAssetRow(String name, long sizeBytes, String downloadUrl) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(roundBg(0xFF0F172A, 0xFF334155, 10));
+        box.setPadding(dp(12), dp(10), dp(12), dp(10));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        blp.topMargin = dp(8);
+        box.setLayoutParams(blp);
+
+        makeInfoText(box, String.format(Locale.US, "%s  (%.2f MiB)", name, sizeBytes / 1048576.0), 0xFFF8FAFC);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = dp(6);
+        row.setLayoutParams(rlp);
+
+        Button btnInstall = makeButton("一键在线下载并更新", 0xFF22C55E, 0xFF0F172A);
+        btnInstall.setOnClickListener(v -> streamUrlToDaemon(name, downloadUrl, sizeBytes));
+        row.addView(btnInstall);
+
+        Button btnSave = makeButton("仅下载到本地", 0xFF475569, 0xFFFFFFFF);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        slp.leftMargin = dp(10);
+        btnSave.setLayoutParams(slp);
+        btnSave.setOnClickListener(v -> downloadOnly(name, downloadUrl));
+        row.addView(btnSave);
+
+        box.addView(row);
+        releaseAssetsBox.addView(box);
+    }
+
+    private void downloadOnly(String filename, String url) {
+        try {
+            DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
+            req.setTitle("Googlebook OTA: " + filename);
+            req.setDescription("下载完成后可在 App 中选择本地 .gota 手动更新");
+            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+            dm.enqueue(req);
+            toast("已开始后台下载到 Download/" + filename);
+        } catch (Exception e) {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        }
+    }
+
+    private void streamUrlToDaemon(String label, String urlStr, long expectedSize) {
+        if (transferring) {
+            toast("已有 OTA 任务正在进行中");
+            return;
+        }
+        transferring = true;
+        setButtonsEnabled(false);
+        updateTransferUi("正在连接下载源：" + label, 0, expectedSize);
+
+        bg.execute(() -> {
+            HttpURLConnection src = null;
+            HttpURLConnection dst = null;
+            try {
+                // Follow HTTPS redirects manually (GitHub -> objects.githubusercontent.com)
+                String cur = urlStr;
+                for (int hop = 0; hop < 8; hop++) {
+                    HttpURLConnection c = (HttpURLConnection) new URL(cur).openConnection();
+                    c.setInstanceFollowRedirects(false);
+                    c.setConnectTimeout(20000);
+                    c.setReadTimeout(60000);
+                    c.setRequestProperty("User-Agent", "RedrixUpdater/1.0");
+                    int code = c.getResponseCode();
+                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                        String loc = c.getHeaderField("Location");
+                        c.disconnect();
+                        if (loc == null || loc.isEmpty()) throw new Exception("重定向缺少 Location");
+                        cur = loc;
+                        continue;
+                    }
+                    if (code != 200) {
+                        c.disconnect();
+                        throw new Exception("下载服务器返回 HTTP " + code);
+                    }
+                    src = c;
+                    break;
+                }
+                if (src == null) throw new Exception("重定向次数过多");
+
+                long total = src.getContentLengthLong();
+                if (total <= 0) total = expectedSize;
+                if (total <= 4096) throw new Exception("文件大小无效 (" + total + ")");
+
+                dst = openStageConnection(total);
+                pipeStream(src.getInputStream(), dst, total, "在线下载并写入暂存区: " + label);
+                finishStageResponse(dst);
+            } catch (Exception e) {
+                onTransferError("在线更新失败：" + e.getMessage());
+            } finally {
+                if (src != null) src.disconnect();
+                if (dst != null) dst.disconnect();
+            }
+        });
+    }
+
+    private void pickLocalGota() {
+        if (transferring) {
+            toast("已有 OTA 任务正在进行中");
+            return;
+        }
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startActivityForResult(i, REQ_PICK_GOTA);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PICK_GOTA && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            streamLocalUriToDaemon(data.getData());
+        }
+    }
+
+    private void streamLocalUriToDaemon(Uri uri) {
+        String name = "local.gota";
+        long size = -1;
+        try (Cursor c = getContentResolver().query(uri, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int ni = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                int si = c.getColumnIndex(OpenableColumns.SIZE);
+                if (ni >= 0) name = c.getString(ni);
+                if (si >= 0 && !c.isNull(si)) size = c.getLong(si);
+            }
+        } catch (Exception ignored) {}
+
+        final String fname = name;
+        final long fsize = size;
+        transferring = true;
+        setButtonsEnabled(false);
+        updateTransferUi("正在读取本地文件：" + fname, 0, Math.max(0, fsize));
+
+        bg.execute(() -> {
+            HttpURLConnection dst = null;
+            try (InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new Exception("无法打开所选文件");
+                long total = fsize;
+                if (total <= 0) {
+                    try (android.content.res.AssetFileDescriptor afd =
+                                 getContentResolver().openAssetFileDescriptor(uri, "r")) {
+                        if (afd != null) total = afd.getLength();
+                    }
+                }
+                if (total <= 4096) throw new Exception("所选文件不是有效的 .gota 包");
+                dst = openStageConnection(total);
+                pipeStream(in, dst, total, "写入本地包到暂存区: " + fname);
+                finishStageResponse(dst);
+            } catch (Exception e) {
+                onTransferError("本地更新失败：" + e.getMessage());
+            } finally {
+                if (dst != null) dst.disconnect();
+            }
+        });
+    }
+
+    private HttpURLConnection openStageConnection(long contentLength) throws Exception {
+        HttpURLConnection dst = (HttpURLConnection) new URL(DAEMON_BASE + "/api/stage").openConnection();
+        dst.setRequestMethod("POST");
+        dst.setDoOutput(true);
+        dst.setConnectTimeout(10000);
+        dst.setReadTimeout(600000);
+        dst.setRequestProperty("Content-Type", "application/octet-stream");
+        dst.setFixedLengthStreamingMode(contentLength);
+        return dst;
+    }
+
+    private void pipeStream(InputStream rawIn, HttpURLConnection dst, long total, String label) throws Exception {
+        byte[] buf = new byte[256 * 1024];
+        long done = 0;
+        long lastUi = 0;
+        long t0 = System.currentTimeMillis();
+        try (InputStream in = new BufferedInputStream(rawIn, 256 * 1024);
+             OutputStream out = dst.getOutputStream()) {
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                out.write(buf, 0, n);
+                done += n;
+                long now = System.currentTimeMillis();
+                if (now - lastUi >= 200 || done == total) {
+                    lastUi = now;
+                    double mbps = (done / 1048576.0) / Math.max(0.05, (now - t0) / 1000.0);
+                    String msg = String.format(Locale.US, "%s (%.1f MiB/s)", label, mbps);
+                    updateTransferUi(msg, done, total);
+                }
+            }
+            out.flush();
+        }
+        updateTransferUi("传输完成，正在等待 SSD 回读 SHA-256 校验...", total, total);
+    }
+
+    private void finishStageResponse(HttpURLConnection dst) throws Exception {
+        int code = dst.getResponseCode();
+        InputStream es = (code >= 200 && code < 300) ? dst.getInputStream() : dst.getErrorStream();
+        String resp = readAll(es);
+        JSONObject j = new JSONObject(resp);
+        if (code == 200 && j.optBoolean("ok", false)) {
+            String bid = j.optString("build_id", "");
+            ui.post(() -> {
+                transferring = false;
+                setButtonsEnabled(true);
+                refreshDaemonStatus();
+                new AlertDialog.Builder(this)
+                        .setTitle("校验通过，准备安装")
+                        .setMessage("更新包 [" + bid + "] 已写入暂存区并通过 SSD 回读 SHA-256 校验。\n\n是否立即重启并在启动引导中自动无损安装？（不会清除任何用户数据）")
+                        .setPositiveButton("立即重启安装", (d, w) -> doRebootNow())
+                        .setNegativeButton("稍后重启", null)
+                        .show();
+            });
+        } else {
+            throw new Exception(j.optString("error", "HTTP " + code));
+        }
+    }
+
+    private void onTransferError(String msg) {
+        ui.post(() -> {
+            transferring = false;
+            setButtonsEnabled(true);
+            tvDaemonState.setText("状态：[error] " + msg);
+            tvDaemonState.setTextColor(0xFFEF4444);
+            toast(msg);
+        });
+    }
+
+    private void updateTransferUi(String msg, long done, long total) {
+        ui.post(() -> {
+            tvDaemonState.setText("状态：" + msg);
+            tvDaemonState.setTextColor(0xFF38BDF8);
+            int pct = total > 0 ? (int) Math.min(100, done * 100 / total) : 0;
+            progressBar.setProgress(pct);
+            tvProgressMsg.setText(total > 0
+                    ? String.format(Locale.US, "%.1f / %.1f MiB (%d%%)", done / 1048576.0, total / 1048576.0, pct)
+                    : "");
+        });
+    }
+
+    private void setButtonsEnabled(boolean en) {
+        btnCheckGithub.setEnabled(en);
+        btnPickLocal.setEnabled(en);
+        btnReboot.setEnabled(en);
+        btnClear.setEnabled(en);
+    }
+
+    private void confirmAndReboot() {
+        new AlertDialog.Builder(this)
+                .setTitle("确认重启安装 OTA")
+                .setMessage("设备将立即重启并由 Trampoline 自动校验刷入更新，完成后自动进入系统，所有用户数据保持完整。")
+                .setPositiveButton("立即重启", (d, w) -> doRebootNow())
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    private void doRebootNow() {
+        bg.execute(() -> {
+            try {
+                String resp = httpPostEmpty(DAEMON_BASE + "/api/reboot");
+                JSONObject j = new JSONObject(resp);
+                ui.post(() -> {
+                    if (j.optBoolean("ok", false)) {
+                        tvDaemonState.setText("状态：正在重启进入 Trampoline 自动刷入更新...");
+                        tvDaemonState.setTextColor(0xFF22C55E);
+                        toast("正在重启安装更新...");
+                    } else {
+                        toast("重启失败：" + j.optString("error"));
+                    }
+                });
+            } catch (Exception e) {
+                ui.post(() -> toast("请求重启失败：" + e.getMessage()));
+            }
+        });
+    }
+
+    private void clearStaged() {
+        bg.execute(() -> {
+            try {
+                httpPostEmpty(DAEMON_BASE + "/api/clear");
+                ui.post(() -> {
+                    toast("已取消暂存的更新包");
+                    refreshDaemonStatus();
+                });
+            } catch (Exception e) {
+                ui.post(() -> toast("取消失败：" + e.getMessage()));
+            }
+        });
+    }
+
+    private static String httpGetString(String urlStr, int timeoutMs) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
+        c.setConnectTimeout(timeoutMs);
+        c.setReadTimeout(timeoutMs);
+        c.setRequestProperty("User-Agent", "RedrixUpdater/1.0");
+        c.setRequestProperty("Accept", "application/vnd.github+json, application/json");
+        try {
+            int code = c.getResponseCode();
+            InputStream is = (code >= 200 && code < 300) ? c.getInputStream() : c.getErrorStream();
+            String body = readAll(is);
+            if (code < 200 || code >= 300) {
+                throw new Exception("HTTP " + code + ": " + body.substring(0, Math.min(180, body.length())));
+            }
+            return body;
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    private static String httpPostEmpty(String urlStr) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(15000);
+        c.setFixedLengthStreamingMode(0);
+        try {
+            c.getOutputStream().close();
+            int code = c.getResponseCode();
+            InputStream is = (code >= 200 && code < 300) ? c.getInputStream() : c.getErrorStream();
+            return readAll(is);
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    private static String readAll(InputStream is) throws Exception {
+        if (is == null) return "";
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
+        return bos.toString(StandardCharsets.UTF_8.name());
+    }
+
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_LONG).show();
+    }
+}

@@ -1,0 +1,162 @@
+name: Build & Publish Redrix Googlebook OS OTA
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'ota/**'
+      - 'camera/**'
+      - 'fingerprint/**'
+      - 'overlay/**'
+      - 'touchpad/**'
+      - 'trampoline/**'
+      - 'updater-app/**'
+      - 'patches/**'
+      - 'scripts/**'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Build mode: incremental (fast ~3-5 min) or full (upstream rebuild)'
+        type: choice
+        default: incremental
+        options:
+          - incremental
+          - full
+      description:
+        description: 'Release changelog / description'
+        type: string
+        default: 'Automated Redrix Googlebook OS OTA build'
+      baseline_tag:
+        description: 'Optional GitHub Release tag hosting baseline vendor_a.img.gz / system_ext_a.img.gz'
+        type: string
+        default: 'baseline'
+
+permissions:
+  contents: write
+
+jobs:
+  build-ota:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex libssl-dev libelf-dev dwarves \
+            busybox-static kexec-tools gdisk util-linux \
+            vboot-kernel-utils erofs-utils attr zip unzip curl python3
+
+      - name: Cache Linux 6.6.68 trampoline kernel build
+        uses: actions/cache@v4
+        with:
+          path: out/kernel_build
+          key: trampoline-linux-6.6.68-${{ hashFiles('scripts/build_trampoline_kernel_auto.sh', 'scripts/build_kexec_trampoline.sh') }}
+          restore-keys: |
+            trampoline-linux-6.6.68-
+
+      - name: Locate Android NDK r28c (or install into cache)
+        id: ndk
+        run: |
+          set -euo pipefail
+          NDK_DIR=""
+          for d in /usr/local/lib/android/sdk/ndk/*; do
+            if [[ -x "$d/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android35-clang++" ]]; then
+              NDK_DIR="$d"
+            fi
+          done
+          if [[ -z "$NDK_DIR" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358" >/dev/null
+            NDK_DIR="$ANDROID_HOME/ndk/28.2.13676358"
+          fi
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "Using NDK: $NDK_DIR"
+
+      - name: Download baseline partitions (if 'baseline' Release exists)
+        id: baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.baseline_tag || 'baseline' }}"
+          mkdir -p /tmp/baseline
+          ARGS=""
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "[INFO] Found baseline release tag '$TAG', downloading base partitions..."
+            gh release download "$TAG" -p "vendor_a*.img.gz" -D /tmp/baseline || true
+            gh release download "$TAG" -p "system_ext_a*.img.gz" -D /tmp/baseline || true
+            BV="$(ls /tmp/baseline/vendor_a*.img.gz 2>/dev/null | head -n 1 || true)"
+            BS="$(ls /tmp/baseline/system_ext_a*.img.gz 2>/dev/null | head -n 1 || true)"
+            [[ -n "$BV" ]] && ARGS="$ARGS --baseline-vendor $BV"
+            [[ -n "$BS" ]] && ARGS="$ARGS --baseline-system-ext $BS"
+          else
+            echo "[INFO] No '$TAG' baseline release found yet — building trampoline.kpart OTA + native binaries + RedrixUpdater.apk."
+            echo "[TIP]  Upload vendor_a.img.gz / system_ext_a.img.gz to a GitHub Release tagged 'baseline' to enable automatic full vendor/system_ext .gota patching in CI."
+          fi
+          echo "patch_args=$ARGS" >> "$GITHUB_OUTPUT"
+
+      - name: Verify upstream project-churro patch compatibility (full mode)
+        if: inputs.mode == 'full'
+        run: |
+          set -euo pipefail
+          source upstream_version.env
+          git clone --depth 1 --branch "$UPSTREAM_BRANCH" "$UPSTREAM_REPO" /tmp/upstream-churro
+          python3 scripts/apply_churro_redrix_patch.py /tmp/upstream-churro
+          echo "[OK] Upstream project-churro patched cleanly for redrix!"
+
+      - name: Build Redrix OTA artifacts (.gota + RedrixUpdater.apk + manifest.json)
+        id: build
+        run: |
+          set -euo pipefail
+          MODE="${{ inputs.mode || 'incremental' }}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BUILD_ID="v$(date -u +%Y%m%d.%H%M)-${SHORT_SHA}"
+          DESC="${{ inputs.description || 'Redrix Googlebook OS OTA' }} (${MODE})"
+
+          bash scripts/ci_build_ota.sh \
+            --build-id "$BUILD_ID" \
+            --desc "$DESC" \
+            --out-dir out/ci_release \
+            ${{ steps.baseline.outputs.patch_args }}
+
+          echo "build_id=$BUILD_ID" >> "$GITHUB_OUTPUT"
+          echo "desc=$DESC" >> "$GITHUB_OUTPUT"
+          ls -lh out/ci_release/
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.build.outputs.build_id }}"
+          DESC="${{ steps.build.outputs.desc }}"
+
+          {
+            echo "## Googlebook OS (redrix) 无损 OTA 发布"
+            echo ""
+            echo "- **Build ID**: \`${TAG}\`"
+            echo "- **模式**: \`${{ inputs.mode || 'incremental' }}\`"
+            echo "- **说明**: ${DESC}"
+            echo "- **提交**: \`${GITHUB_SHA}\`"
+            echo ""
+            echo "### 安装方法"
+            echo "1. 在 Chromebook 桌面打开 **「Googlebook 更新」** App，点击 **「检查 GitHub 最新版本」** → **「一键在线下载并更新」**；"
+            echo "2. 或手动下载下方 \`.gota\` 文件后，在 App 内选择本地文件无损刷入（全程保留 \`userdata\`）。"
+          } > /tmp/release_notes.md
+
+          FILES=()
+          for f in out/ci_release/*.gota out/ci_release/manifest.json out/ci_release/RedrixUpdater.apk out/ci_release/trampoline.kpart; do
+            [[ -f "$f" ]] && FILES+=("$f")
+          done
+
+          gh release create "$TAG" "${FILES[@]}" \
+            --title "Redrix OTA ${TAG}" \
+            --notes-file /tmp/release_notes.md
