@@ -137,18 +137,6 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
     setfattr -n security.selinux -v "$CIL_CTX" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
   fi
 
-  # Disable unused lapis-specific services on redrix (CS35L56 amp_calib + Intel NPU)
-  for drc in etc/init/amp_calib_service.rc etc/init/android.hardware.npu-intel-service.rc etc/init/npuhal_proxy_service.rc; do
-    if [[ -f "$WORK/vendor_root/$drc" ]]; then
-      DCTX="$(getfattr -n security.selinux --only-values "$WORK/vendor_root/$drc" 2>/dev/null || echo "$RC_CTX")"
-      sed -E '/interface aidl|on property:sys\.boot_completed=1|start npuhal_proxy_service/d' "$WORK/vendor_root/$drc" > "$WORK/drc.tmp"
-      grep -q 'disabled' "$WORK/drc.tmp" || printf "    disabled\n" >> "$WORK/drc.tmp"
-      mv "$WORK/drc.tmp" "$WORK/vendor_root/$drc"
-      chmod 0644 "$WORK/vendor_root/$drc"
-      setfattr -n security.selinux -v "$DCTX" "$WORK/vendor_root/$drc"
-    fi
-  done
-
   "$MKFS_EROFS" -zlz4hc,12 -C262144 -T0 --workers="$(nproc)" \
     -U c1dea119-887f-5382-87f8-0fc5aca56a5c \
     --mount-point=/vendor \
