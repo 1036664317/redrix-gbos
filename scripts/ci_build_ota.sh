@@ -88,6 +88,7 @@ FSCK_EROFS="$(command -v fsck.erofs || echo "$ROOT_DIR/project-churro/tools/bin/
 MKFS_EROFS="$(command -v mkfs.erofs || echo "$ROOT_DIR/project-churro/tools/bin/mkfs.erofs")"
 
 PART_ARGS=()
+DELTA_ARGS=()
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
@@ -144,6 +145,7 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   "$FSCK_EROFS" "$WORK/vendor_out.img"
   gzip -c -6 "$WORK/vendor_out.img" > "$OUT_DIR/vendor_a.img.gz"
   PART_ARGS+=(--part "vendor_a=$OUT_DIR/vendor_a.img.gz")
+  DELTA_ARGS+=(--delta-part "vendor_a=$WORK/vendor_in.img:$WORK/vendor_out.img")
 fi
 
 if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
@@ -218,9 +220,10 @@ EORC
   "$FSCK_EROFS" "$WORK/sysext_out.img"
   gzip -c -6 "$WORK/sysext_out.img" > "$OUT_DIR/system_ext_a.img.gz"
   PART_ARGS+=(--part "system_ext_a=$OUT_DIR/system_ext_a.img.gz")
+  DELTA_ARGS+=(--delta-part "system_ext_a=$WORK/sysext_in.img:$WORK/sysext_out.img")
 fi
 
-echo "=== [5/5] Packing .gota OTA package & manifest.json ==="
+echo "=== [5/5] Packing .gota OTA package(s) & manifest.json ==="
 GOTA_NAME="redrix-ota-${BUILD_ID}.gota"
 if [[ "${#PART_ARGS[@]}" -gt 0 || "${#KPART_ARG[@]}" -gt 0 ]]; then
   python3 "$ROOT_DIR/scripts/redrix_ota_pack.py" \
@@ -229,6 +232,17 @@ if [[ "${#PART_ARGS[@]}" -gt 0 || "${#KPART_ARG[@]}" -gt 0 ]]; then
     "${PART_ARGS[@]}" \
     "${KPART_ARG[@]}" \
     --out "$OUT_DIR/$GOTA_NAME"
+fi
+
+if [[ "${#DELTA_ARGS[@]}" -gt 0 && ( -x "$ROOT_DIR/tools/bin/hdiffz" || -n "$(command -v hdiffz || true)" ) ]]; then
+  DELTA_NAME="redrix-ota-${BUILD_ID}-delta.gota"
+  echo "[PACK] Also generating tiny HDiffPatch delta OTA: $DELTA_NAME"
+  python3 "$ROOT_DIR/scripts/redrix_ota_pack.py" \
+    --build-id "${BUILD_ID}-delta" \
+    --desc "${DESC} (HDiffPatch delta)" \
+    "${DELTA_ARGS[@]}" \
+    "${KPART_ARG[@]}" \
+    --out "$OUT_DIR/$DELTA_NAME"
 fi
 
 # Generate manifest.json for automated clients
