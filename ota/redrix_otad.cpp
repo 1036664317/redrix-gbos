@@ -47,6 +47,17 @@ static constexpr uint64_t kStagingMax = 3221225472ULL;     // 3 GiB
 static constexpr uint64_t kHeaderSize = 4096ULL;
 static constexpr uint64_t kKpartMax = 67108864ULL;         // 64 MiB
 static constexpr int kListenPort = 18080;
+static constexpr int kIdleTimeoutSec = 180;
+
+static std::atomic<int> g_active_conns{0};
+static std::atomic<int64_t> g_last_activity{0};
+static std::atomic<bool> g_shutdown_requested{false};
+
+static int64_t monotonic_sec() {
+    struct timespec ts{};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec;
+}
 
 // Hardcoded redrix super LP bounds (must match trampoline/init & lpinfo.py)
 struct PartLimit {
@@ -1035,6 +1046,15 @@ static std::string url_decode(const std::string& s) {
 }
 
 static void handle_client(int cfd) {
+    g_active_conns.fetch_add(1);
+    g_last_activity.store(monotonic_sec());
+    struct ConnGuard {
+        ~ConnGuard() {
+            g_last_activity.store(monotonic_sec());
+            g_active_conns.fetch_sub(1);
+        }
+    } guard;
+
     struct timeval tv{60, 0};
     setsockopt(cfd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     setsockopt(cfd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
@@ -1192,6 +1212,20 @@ static void handle_client(int cfd) {
             send_http(cfd, 500, "Internal Server Error", "application/json",
                       "{\"ok\":false,\"error\":\"" + json_escape(err) + "\"}");
         }
+    } else if (method == "POST" && path == "/api/shutdown") {
+        bool busy = false;
+        {
+            std::lock_guard<std::mutex> lk(g_state.mu);
+            busy = g_state.busy;
+        }
+        if (busy) {
+            send_http(cfd, 409, "Conflict", "application/json",
+                      "{\"ok\":false,\"error\":\"OTA operation in progress\"}");
+        } else {
+            send_http(cfd, 200, "OK", "application/json", "{\"ok\":true,\"exiting\":true}");
+            LOGI("Shutdown requested by Updater App, exiting cleanly (0 background footprint).");
+            g_shutdown_requested.store(true);
+        }
     } else {
         send_http(cfd, 404, "Not Found", "application/json", "{\"ok\":false,\"error\":\"not found\"}");
     }
@@ -1213,11 +1247,11 @@ int main() {
 
     struct sockaddr_in addr{};
     addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     addr.sin_port = htons(kListenPort);
 
     if (bind(sfd, (struct sockaddr*)&addr, sizeof(addr)) != 0) {
-        LOGE("bind(:%d) failed: %s", kListenPort, strerror(errno));
+        LOGE("bind(127.0.0.1:%d) failed: %s", kListenPort, strerror(errno));
         close(sfd);
         return 1;
     }
@@ -1227,17 +1261,38 @@ int main() {
         return 1;
     }
 
-    LOGI("redrix_otad listening on http://0.0.0.0:%d/", kListenPort);
-    while (true) {
-        struct sockaddr_in peer{};
-        socklen_t plen = sizeof(peer);
-        int cfd = accept(sfd, (struct sockaddr*)&peer, &plen);
-        if (cfd < 0) {
-            if (errno == EINTR) continue;
-            usleep(100000);
-            continue;
+    g_last_activity.store(monotonic_sec());
+    LOGI("redrix_otad (on-demand) listening on http://127.0.0.1:%d/ (idle exit %ds)",
+         kListenPort, kIdleTimeoutSec);
+    while (!g_shutdown_requested.load()) {
+        fd_set rfds;
+        FD_ZERO(&rfds);
+        FD_SET(sfd, &rfds);
+        struct timeval tv{2, 0};
+        int r = select(sfd + 1, &rfds, nullptr, nullptr, &tv);
+        if (r > 0 && FD_ISSET(sfd, &rfds)) {
+            struct sockaddr_in peer{};
+            socklen_t plen = sizeof(peer);
+            int cfd = accept(sfd, (struct sockaddr*)&peer, &plen);
+            if (cfd >= 0) {
+                g_last_activity.store(monotonic_sec());
+                std::thread(handle_client, cfd).detach();
+            }
         }
-        std::thread(handle_client, cfd).detach();
+        bool busy = false;
+        {
+            std::lock_guard<std::mutex> lk(g_state.mu);
+            busy = g_state.busy;
+        }
+        if (!busy && g_active_conns.load() == 0) {
+            if (g_shutdown_requested.load()) break;
+            if (monotonic_sec() - g_last_activity.load() >= kIdleTimeoutSec) {
+                LOGI("Idle timeout (%ds) reached, exiting cleanly.", kIdleTimeoutSec);
+                break;
+            }
+        }
     }
+    close(sfd);
+    usleep(150 * 1000);
     return 0;
 }

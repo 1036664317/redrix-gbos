@@ -57,6 +57,8 @@ public class MainActivity extends Activity {
 
     private SharedPreferences prefs;
     private volatile boolean transferring = false;
+    private volatile boolean daemonWaking = false;
+    private volatile boolean keepDaemonForWeb = false;
     private String lastInstalledBuild = "";
 
     private TextView tvDaemonState, tvFingerprint, tvLastResult, tvProgressMsg;
@@ -90,22 +92,86 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        keepDaemonForWeb = false;
+        wakeDaemonOnDemand(false);
         ui.removeCallbacks(pollTask);
-        ui.post(pollTask);
+        ui.postDelayed(pollTask, 250);
     }
 
     @Override
-    protected void onPause() {
-        super.onPause();
+    protected void onStop() {
+        super.onStop();
         ui.removeCallbacks(pollTask);
+        if (!transferring && !keepDaemonForWeb && !isChangingConfigurations()) {
+            shutdownDaemonAsync();
+        }
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
         ui.removeCallbacks(pollTask);
-        bg.shutdownNow();
-        pollBg.shutdownNow();
+        if (!transferring && !isChangingConfigurations()) {
+            shutdownDaemonAsync();
+        }
+        bg.shutdown();
+        pollBg.shutdown();
+    }
+
+    private void triggerInitStartDaemon() {
+        // Trigger init: on property:redrix.ota.active=1 -> start vendor.redrix.otad
+        try {
+            Class<?> sp = Class.forName("android.os.SystemProperties");
+            sp.getMethod("set", String.class, String.class).invoke(null, "redrix.ota.active", "1");
+            return;
+        } catch (Throwable ignored) {}
+        try {
+            Process p = new ProcessBuilder("/system/bin/setprop", "redrix.ota.active", "1").start();
+            p.waitFor();
+        } catch (Throwable ignored) {}
+    }
+
+    private boolean ensureDaemonReadySync() {
+        try {
+            httpGetString(DAEMON_BASE + "/api/status", 1200);
+            return true;
+        } catch (Exception ignored) {}
+        triggerInitStartDaemon();
+        for (int i = 0; i < 20; i++) {
+            try { Thread.sleep(100); } catch (InterruptedException ignored) {}
+            try {
+                httpGetString(DAEMON_BASE + "/api/status", 1200);
+                return true;
+            } catch (Exception ignored) {}
+        }
+        return false;
+    }
+
+    private void wakeDaemonOnDemand(boolean showMsg) {
+        if (daemonWaking) return;
+        daemonWaking = true;
+        pollBg.execute(() -> {
+            try {
+                if (showMsg) {
+                    ui.post(() -> {
+                        tvDaemonState.setText("状态：正在按需唤醒 redrix_otad 引擎...");
+                        tvDaemonState.setTextColor(0xFF38BDF8);
+                    });
+                }
+                ensureDaemonReadySync();
+            } finally {
+                daemonWaking = false;
+            }
+            refreshDaemonStatus();
+        });
+    }
+
+    private void shutdownDaemonAsync() {
+        new Thread(() -> {
+            try {
+                httpPostEmpty(DAEMON_BASE + "/api/shutdown");
+            } catch (Exception ignored) {}
+        }).start();
     }
 
     private int dp(int v) {
@@ -217,7 +283,7 @@ public class MainActivity extends Activity {
         root.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("HP Elite Dragonfly Chromebook (redrix) · GitHub 自动构建 + 无损 OTA（保留全部用户数据）");
+        sub.setText("HP Elite Dragonfly Chromebook (redrix) · 0 后台常驻（按需唤醒 / 退出自动销毁）· 保留全部用户数据");
         sub.setTextColor(0xFF94A3B8);
         sub.setTextSize(13);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
@@ -228,8 +294,8 @@ public class MainActivity extends Activity {
         root.addView(sub);
 
         // Card 1: Current status
-        LinearLayout cStatus = makeCard(root, "本机 OTA 引擎状态");
-        tvDaemonState = makeInfoText(cStatus, "状态：正在连接本地 redrix_otad (127.0.0.1:18080)...", 0xFF38BDF8);
+        LinearLayout cStatus = makeCard(root, "本机按需 OTA 引擎状态");
+        tvDaemonState = makeInfoText(cStatus, "状态：正在按需唤醒 redrix_otad (127.0.0.1:18080)...", 0xFF38BDF8);
         tvFingerprint = makeInfoText(cStatus, "系统版本：-", 0xFFCBD5E1);
         tvLastResult = makeInfoText(cStatus, "上次安装：-", 0xFFCBD5E1);
         tvProgressMsg = makeInfoText(cStatus, "", 0xFF94A3B8);
@@ -312,7 +378,10 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         wlp.leftMargin = dp(10);
         btnWeb.setLayoutParams(wlp);
-        btnWeb.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(DAEMON_BASE + "/"))));
+        btnWeb.setOnClickListener(v -> {
+            keepDaemonForWeb = true;
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(DAEMON_BASE + "/")));
+        });
         localBtns.addView(btnWeb);
         cLocal.addView(localBtns);
 
@@ -560,6 +629,7 @@ public class MainActivity extends Activity {
                 if (total <= 0) total = expectedSize;
                 if (total <= 4096) throw new Exception("文件大小无效 (" + total + ")");
 
+                if (!ensureDaemonReadySync()) throw new Exception("无法唤醒本地 redrix_otad 引擎");
                 dst = openStageConnection(total);
                 pipeStream(src.getInputStream(), dst, total, "在线下载并写入暂存区: " + label);
                 finishStageResponse(dst);
@@ -621,6 +691,7 @@ public class MainActivity extends Activity {
                     }
                 }
                 if (total <= 4096) throw new Exception("所选文件不是有效的 .gota 包");
+                if (!ensureDaemonReadySync()) throw new Exception("无法唤醒本地 redrix_otad 引擎");
                 dst = openStageConnection(total);
                 pipeStream(in, dst, total, "写入本地包到暂存区: " + fname);
                 finishStageResponse(dst);
@@ -731,6 +802,7 @@ public class MainActivity extends Activity {
     private void doRebootNow() {
         bg.execute(() -> {
             try {
+                if (!ensureDaemonReadySync()) throw new Exception("无法唤醒本地 redrix_otad 引擎");
                 String resp = httpPostEmpty(DAEMON_BASE + "/api/reboot");
                 JSONObject j = new JSONObject(resp);
                 ui.post(() -> {

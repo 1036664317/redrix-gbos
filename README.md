@@ -39,11 +39,11 @@ git push -u origin main
 ```
 
 ### 启用完整增量分区 CI（推荐）
-在 GitHub 上创建一个 tag 为 `baseline` 的 Release，上传当前的 `vendor_a_patch_ota1.img.gz`（重命名为 `vendor_a.img.gz`）和 `system_ext_patch_rot2.img.gz`（重命名为 `system_ext_a.img.gz`）：
+在 GitHub 上创建一个 tag 为 `baseline` 的 Release，上传当前的 `vendor_a_patch_ota2.img.gz`（重命名为 `vendor_a.img.gz`）和 `system_ext_patch_ota2.img.gz`（重命名为 `system_ext_a.img.gz`）：
 ```bash
 gh release create baseline \
-  out/vendor_a_patch_ota1.img.gz#vendor_a.img.gz \
-  out/system_ext_patch_rot2.img.gz#system_ext_a.img.gz \
+  out/vendor_a_patch_ota2.img.gz#vendor_a.img.gz \
+  out/system_ext_patch_ota2.img.gz#system_ext_a.img.gz \
   --title "Redrix OTA Baseline Partitions" \
   --notes "Base vendor_a and system_ext_a EROFS images for CI incremental patching"
 ```

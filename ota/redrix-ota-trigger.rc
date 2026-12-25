@@ -1,0 +1,4 @@
+# On-demand trigger for vendor.redrix.otad (zero background process when Updater App is closed)
+on property:redrix.ota.active=1
+    setprop redrix.ota.active 0
+    start vendor.redrix.otad

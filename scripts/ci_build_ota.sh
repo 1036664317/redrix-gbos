@@ -164,6 +164,37 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
   chmod 0644 "$WORK/sysext_root/etc/permissions/android.hardware.sensor.redrix.xml"
   setfattr -n security.selinux -v "u:object_r:system_file:s0" "$WORK/sysext_root/etc/permissions/android.hardware.sensor.redrix.xml"
 
+  # On-demand RedrixUpdater priv-app + init trigger + SELinux (0 idle background footprint)
+  mkdir -p "$WORK/sysext_root/priv-app/RedrixUpdater"
+  chmod 0755 "$WORK/sysext_root/priv-app/RedrixUpdater"
+  setfattr -n security.selinux -v "u:object_r:system_file:s0" "$WORK/sysext_root/priv-app/RedrixUpdater"
+  cp "$OUT_DIR/RedrixUpdater.apk" "$WORK/sysext_root/priv-app/RedrixUpdater/RedrixUpdater.apk"
+  chmod 0644 "$WORK/sysext_root/priv-app/RedrixUpdater/RedrixUpdater.apk"
+  setfattr -n security.selinux -v "u:object_r:system_file:s0" "$WORK/sysext_root/priv-app/RedrixUpdater/RedrixUpdater.apk"
+
+  cp "$ROOT_DIR/ota/redrix-ota-trigger.rc" "$WORK/sysext_root/etc/init/redrix-ota-trigger.rc"
+  chmod 0644 "$WORK/sysext_root/etc/init/redrix-ota-trigger.rc"
+  setfattr -n security.selinux -v "u:object_r:system_file:s0" "$WORK/sysext_root/etc/init/redrix-ota-trigger.rc"
+
+  if ! grep -q "redrix.ota.active" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"; then
+    SPROP_CTX="$(getfattr -n security.selinux --only-values "$WORK/sysext_root/etc/selinux/system_ext_property_contexts")"
+    printf "\n# Redrix on-demand OTA trigger\nredrix.ota.active u:object_r:redrix_ota_ctrl_prop:s0 exact string\n" \
+      >> "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
+    setfattr -n security.selinux -v "$SPROP_CTX" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
+  fi
+  if ! grep -q "org.churro.redrix.updater" "$WORK/sysext_root/etc/selinux/system_ext_seapp_contexts"; then
+    SAPP_CTX="$(getfattr -n security.selinux --only-values "$WORK/sysext_root/etc/selinux/system_ext_seapp_contexts")"
+    printf "\nuser=_app isPrivApp=true domain=redrix_updater_app type=app_data_file name=org.churro.redrix.updater levelFrom=all\n" \
+      >> "$WORK/sysext_root/etc/selinux/system_ext_seapp_contexts"
+    setfattr -n security.selinux -v "$SAPP_CTX" "$WORK/sysext_root/etc/selinux/system_ext_seapp_contexts"
+  fi
+  if ! grep -q "(type redrix_updater_app)" "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"; then
+    SCIL_CTX="$(getfattr -n security.selinux --only-values "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil")"
+    printf "\n" >> "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
+    cat "$ROOT_DIR/ota/sepolicy_redrix_updater_app.cil" >> "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
+    setfattr -n security.selinux -v "$SCIL_CTX" "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
+  fi
+
   "$MKFS_EROFS" -zlz4hc,12 -C262144 -T0 --workers="$(nproc)" \
     -U cc7b99ca-15c5-5cf1-86af-97bcfc7de0c1 \
     --mount-point=/system_ext \
