@@ -473,6 +473,14 @@ EOF
   [ -f "$_redrix_audio_dir/volume_curves.xml" ] && cp "$_redrix_audio_dir/volume_curves.xml" "$d/volume_curves.xml"
   find "$d" -exec chown -h root:root {} + -exec setfattr -h -n security.selinux -v "$CFG" {} \;
 done
+if [ -f "${REDRIX_AUDIO_DIR:-/root/gbos/chromebook/audio}/redrix-audio-disable-sci.rc" ]; then
+  install -m 0644 -o root -g root "${REDRIX_AUDIO_DIR:-/root/gbos/chromebook/audio}/redrix-audio-disable-sci.rc" "$T/etc/init/redrix-audio-disable-sci.rc"
+  setfattr -n security.selinux -v "$CFG" "$T/etc/init/redrix-audio-disable-sci.rc"
+fi
+if [ -f "${REDRIX_POWER_DIR:-/root/gbos/chromebook/power}/thermal_info_config.json" ]; then
+  install -m 0644 -o root -g root "${REDRIX_POWER_DIR:-/root/gbos/chromebook/power}/thermal_info_config.json" "$T/etc/thermal_info_config.json"
+  setfattr -n security.selinux -v "$CFG" "$T/etc/thermal_info_config.json"
+fi
 
 # Copy redrix MAX98390 DSM calibration binaries into /vendor/firmware if dump tarball is available
 _dump_tar="${REDRIX_DUMP_TAR:-$(ls /root/gbos/chromebook/scripts/redrix-hw-dump-*.tar.gz 2>/dev/null | head -1 || true)}"

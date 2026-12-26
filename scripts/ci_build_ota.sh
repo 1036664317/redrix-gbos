@@ -152,6 +152,16 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
     fi
   done
 
+  # Disable lapis CS35L56 sound_card_init (redrix uses 4x MAX98390 with kernel DSM firmware)
+  cp "$ROOT_DIR/audio/redrix-audio-disable-sci.rc" "$WORK/vendor_root/etc/init/redrix-audio-disable-sci.rc"
+  chmod 0644 "$WORK/vendor_root/etc/init/redrix-audio-disable-sci.rc"
+  setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/init/redrix-audio-disable-sci.rc"
+
+  # Provide redrix x86_pkg_temp + Intel RAPL package-0 thermal telemetry config (fixes ThermalHAL empty-config errors)
+  cp "$ROOT_DIR/power/thermal_info_config.json" "$WORK/vendor_root/etc/thermal_info_config.json"
+  chmod 0644 "$WORK/vendor_root/etc/thermal_info_config.json"
+  setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/thermal_info_config.json"
+
   if ! grep -q "redrix_otad_exec" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"; then
     printf "\n/vendor/bin/redrix_otad u:object_r:redrix_otad_exec:s0\n" >> "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
     setfattr -n security.selinux -v "$FC_CTX" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"

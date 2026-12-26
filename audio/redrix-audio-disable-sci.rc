@@ -1,0 +1,8 @@
+# Disable lapis CS35L56 sound_card_init (redrix uses 4x MAX98390 with kernel DSM firmware)
+service sound_card_init /apex/com.android.hardware.audio.desktop/bin/hw/dras.sound-card-init.audio apply_calibration_values --retry 100
+    override
+    class hal
+    user audioserver
+    group audio
+    oneshot
+    disabled
