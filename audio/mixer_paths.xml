@@ -34,16 +34,13 @@
 	<ctl name="Tweeter Left Ramp Down Bypass Switch" value="0" />
 	<ctl name="Right Ramp Down Bypass Switch" value="0" />
 	<ctl name="Tweeter Right Ramp Down Bypass Switch" value="0" />
-	<ctl name="Left Spk Switch" value="1" />
-	<ctl name="Right Spk Switch" value="1" />
-	<ctl name="TL Spk Switch" value="1" />
-	<ctl name="TR Spk Switch" value="1" />
-	<path name="Speaker" />
+	<path name="Speaker">
+		<ctl name="Left Spk Switch" value="1" />
+		<ctl name="Right Spk Switch" value="1" />
+		<ctl name="TL Spk Switch" value="1" />
+		<ctl name="TR Spk Switch" value="1" />
+	</path>
 	<path name="Headphone">
-		<ctl name="Left Spk Switch" value="0" />
-		<ctl name="Right Spk Switch" value="0" />
-		<ctl name="TL Spk Switch" value="0" />
-		<ctl name="TR Spk Switch" value="0" />
 		<ctl name="Headphone Jack Switch" value="1" />
 		<ctl name="Stereo1 DAC MIXL DAC L1 Switch" value="1" />
 		<ctl name="Stereo1 DAC MIXR DAC R1 Switch" value="1" />
