@@ -1,0 +1,5 @@
+service vendor.google.desktop.charge-control-hal /vendor/bin/hw/vendor.google.desktop.charge-control-hal
+    class hal
+    user system
+    group system cros_ec
+    interface aidl com.android.desktop.power.IDesktopPowerChargeControl/default

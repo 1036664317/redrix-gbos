@@ -489,9 +489,19 @@ R=$T/etc/init/churro-audio.rc""",
         "features/audio-generic/patch-vendor.sh (add redrix sofrt5682 quad-amp + RT5682S + DMIC)",
     )
 
-    # 13. features/security-software/patch-vendor.sh: build & install standalone crosfp-redrix
-    #     IFingerprint V3 AIDL HAL talking directly to /dev/cros_fp (no Trusty IFingerGuard TA).
+    # 13. features/security-software/patch-vendor.sh:
+    #     (a) keep CrOS EC charge-control HAL on redrix (has real /dev/cros_ec for 80% charge limit)
+    #     (b) build & install standalone crosfp-redrix IFingerprint V3 AIDL HAL (/dev/cros_fp)
     sec_patch = os.path.join(base, "features", "security-software", "patch-vendor.sh")
+    replace_once(
+        sec_patch,
+        '''for f in "$V/apex/com.google.android.hardware.biometrics.face.apex" \\
+         "$V/etc/init/hal_desktop_charge_control_default.rc" \\
+         "$V/etc/vintf/manifest/com.android.desktop.power.charge_control.xml"; do''',
+        '''# redrix has a real ChromeOS EC (/dev/cros_ec), so keep EC charge-control HAL rc + VINTF
+for f in "$V/apex/com.google.android.hardware.biometrics.face.apex"; do''',
+        "features/security-software/patch-vendor.sh (keep redrix EC charge-control HAL)",
+    )
     replace_once(
         sec_patch,
         'echo "   vendor: software Gatekeeper installed (+libs:${added:- none})"',

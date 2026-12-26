@@ -128,6 +128,16 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   chmod 0644 "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
   setfattr -n security.selinux -v "$IDC_CTX" "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
 
+  # Restore CrOS EC charge-control HAL rc + VINTF (Churro security-software drops them for generic PCs,
+  # but redrix has a real /dev/cros_ec for 80% battery charging optimization).
+  cp "$ROOT_DIR/power/hal_desktop_charge_control_default.rc" "$WORK/vendor_root/etc/init/hal_desktop_charge_control_default.rc"
+  chmod 0644 "$WORK/vendor_root/etc/init/hal_desktop_charge_control_default.rc"
+  setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/init/hal_desktop_charge_control_default.rc"
+
+  cp "$ROOT_DIR/power/com.android.desktop.power.charge_control.xml" "$WORK/vendor_root/etc/vintf/manifest/com.android.desktop.power.charge_control.xml"
+  chmod 0644 "$WORK/vendor_root/etc/vintf/manifest/com.android.desktop.power.charge_control.xml"
+  setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/vintf/manifest/com.android.desktop.power.charge_control.xml"
+
   if ! grep -q "redrix_otad_exec" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"; then
     printf "\n/vendor/bin/redrix_otad u:object_r:redrix_otad_exec:s0\n" >> "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
     setfattr -n security.selinux -v "$FC_CTX" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"

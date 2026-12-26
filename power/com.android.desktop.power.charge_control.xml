@@ -1,0 +1,6 @@
+<manifest version="9.0" type="device">
+    <hal format="aidl">
+        <name>com.android.desktop.power</name>
+        <fqname>IDesktopPowerChargeControl/default</fqname>
+    </hal>
+</manifest>
