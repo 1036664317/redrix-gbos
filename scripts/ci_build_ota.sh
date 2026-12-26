@@ -167,6 +167,12 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   chmod 0644 "$WORK/vendor_root/etc/powerhint.json"
   setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/powerhint.json"
 
+  # Install calibrated 500-nit displayconfig for redrix BOE 2678 internal panel
+  mkdir -p "$WORK/vendor_root/etc/displayconfig"
+  cp "$ROOT_DIR/power/display_id_4614471226077136640.xml" "$WORK/vendor_root/etc/displayconfig/display_id_4614471226077136640.xml"
+  chmod 0644 "$WORK/vendor_root/etc/displayconfig/display_id_4614471226077136640.xml"
+  setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/displayconfig/display_id_4614471226077136640.xml"
+
   # Ensure reverted keyboard backlight daemon is purged if present in rolling baseline
   rm -f "$WORK/vendor_root/bin/redrix_kbd_backlightd" "$WORK/vendor_root/etc/init/redrix-kbd-backlight.rc"
 

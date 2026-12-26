@@ -485,6 +485,11 @@ if [ -f "${REDRIX_POWER_DIR:-/root/gbos/chromebook/power}/powerhint.json" ]; the
   install -m 0644 -o root -g root "${REDRIX_POWER_DIR:-/root/gbos/chromebook/power}/powerhint.json" "$T/etc/powerhint.json"
   setfattr -n security.selinux -v "$CFG" "$T/etc/powerhint.json"
 fi
+if [ -f "${REDRIX_POWER_DIR:-/root/gbos/chromebook/power}/display_id_4614471226077136640.xml" ]; then
+  mkdir -p "$T/etc/displayconfig"
+  install -m 0644 -o root -g root "${REDRIX_POWER_DIR:-/root/gbos/chromebook/power}/display_id_4614471226077136640.xml" "$T/etc/displayconfig/display_id_4614471226077136640.xml"
+  setfattr -n security.selinux -v "$CFG" "$T/etc/displayconfig/display_id_4614471226077136640.xml"
+fi
 
 # Copy redrix MAX98390 DSM calibration binaries into /vendor/firmware if dump tarball is available
 _dump_tar="${REDRIX_DUMP_TAR:-$(ls /root/gbos/chromebook/scripts/redrix-hw-dump-*.tar.gz 2>/dev/null | head -1 || true)}"
