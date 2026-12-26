@@ -481,6 +481,10 @@ if [ -f "${REDRIX_POWER_DIR:-/root/gbos/chromebook/power}/thermal_info_config.js
   install -m 0644 -o root -g root "${REDRIX_POWER_DIR:-/root/gbos/chromebook/power}/thermal_info_config.json" "$T/etc/thermal_info_config.json"
   setfattr -n security.selinux -v "$CFG" "$T/etc/thermal_info_config.json"
 fi
+if [ -f "${REDRIX_POWER_DIR:-/root/gbos/chromebook/power}/powerhint.json" ]; then
+  install -m 0644 -o root -g root "${REDRIX_POWER_DIR:-/root/gbos/chromebook/power}/powerhint.json" "$T/etc/powerhint.json"
+  setfattr -n security.selinux -v "$CFG" "$T/etc/powerhint.json"
+fi
 
 # Copy redrix MAX98390 DSM calibration binaries into /vendor/firmware if dump tarball is available
 _dump_tar="${REDRIX_DUMP_TAR:-$(ls /root/gbos/chromebook/scripts/redrix-hw-dump-*.tar.gz 2>/dev/null | head -1 || true)}"

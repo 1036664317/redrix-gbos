@@ -162,6 +162,11 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   chmod 0644 "$WORK/vendor_root/etc/thermal_info_config.json"
   setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/thermal_info_config.json"
 
+  # Install redrix 12-thread Alder Lake (2P+8E) powerhint.json (uclamp.min=0, cpuset 0-11/4-11, EPP=balance_power)
+  cp "$ROOT_DIR/power/powerhint.json" "$WORK/vendor_root/etc/powerhint.json"
+  chmod 0644 "$WORK/vendor_root/etc/powerhint.json"
+  setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/powerhint.json"
+
   if ! grep -q "redrix_otad_exec" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"; then
     printf "\n/vendor/bin/redrix_otad u:object_r:redrix_otad_exec:s0\n" >> "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
     setfattr -n security.selinux -v "$FC_CTX" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"

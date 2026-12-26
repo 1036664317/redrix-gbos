@@ -1,0 +1,382 @@
+{
+    "Nodes": [
+        {
+            "Name": "SocSlider",
+            "Path": "vendor.powerhal.socslider",
+            "Values": [
+                "performance",
+                "balanced 1",
+                "balanced 1 4",
+                "balanced 2",
+                "balanced 3",
+                "balanced 4",
+                "balanced 4 2",
+                "balanced 5",
+                "low-power"
+            ],
+            "DefaultIndex": 5,
+            "ResetOnInit": true,
+            "Type": "Property"
+        },
+        {
+            "Name": "TopAppUclamp",
+            "Path": "/dev/cpuctl/top-app/cpu.uclamp.min",
+            "Values": [
+                "40",
+                "0"
+            ],
+            "DefaultIndex": 1,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "TopAppCpuset",
+            "Path": "/dev/cpuset/top-app/cpus",
+            "Values": [
+                "0-11",
+                "4-11",
+                "0-3"
+            ],
+            "DefaultIndex": 0,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "CDCpuset",
+            "Path": "/dev/cpuset/camera-daemon/cpus",
+            "Values": [
+                "0-11",
+                "4-11"
+            ],
+            "DefaultIndex": 0,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "FGCpuset",
+            "Path": "/dev/cpuset/foreground/cpus",
+            "Values": [
+                "0-11",
+                "4-11",
+                "0-3"
+            ],
+            "DefaultIndex": 0,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "FGWinCpuset",
+            "Path": "/dev/cpuset/foreground_window/cpus",
+            "Values": [
+                "0-11",
+                "4-11",
+                "0-3"
+            ],
+            "DefaultIndex": 0,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "BGCpuset",
+            "Path": "/dev/cpuset/background/cpus",
+            "Values": [
+                "4-11"
+            ],
+            "DefaultIndex": 0,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "SysBGCpuset",
+            "Path": "/dev/cpuset/system-background/cpus",
+            "Values": [
+                "4-11"
+            ],
+            "DefaultIndex": 0,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "RestrictedCpuset",
+            "Path": "/dev/cpuset/restricted/cpus",
+            "Values": [
+                "4-11"
+            ],
+            "DefaultIndex": 0,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "SchedLoadBalance",
+            "Path": "/dev/cpuset/sched_load_balance",
+            "Values": [
+                "1",
+                "0"
+            ],
+            "DefaultIndex": 0,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "WorkQueueAffinity",
+            "Path": "/sys/devices/virtual/workqueue/cpumask",
+            "Values": [
+                "fff",
+                "ff0"
+            ],
+            "DefaultIndex": 0,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "Cpu0Epp",
+            "Path": "/sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference",
+            "Values": ["balance_performance", "balance_power", "power"],
+            "DefaultIndex": 1,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "Cpu1Epp",
+            "Path": "/sys/devices/system/cpu/cpu1/cpufreq/energy_performance_preference",
+            "Values": ["balance_performance", "balance_power", "power"],
+            "DefaultIndex": 1,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "Cpu2Epp",
+            "Path": "/sys/devices/system/cpu/cpu2/cpufreq/energy_performance_preference",
+            "Values": ["balance_performance", "balance_power", "power"],
+            "DefaultIndex": 1,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "Cpu3Epp",
+            "Path": "/sys/devices/system/cpu/cpu3/cpufreq/energy_performance_preference",
+            "Values": ["balance_performance", "balance_power", "power"],
+            "DefaultIndex": 1,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "Cpu4Epp",
+            "Path": "/sys/devices/system/cpu/cpu4/cpufreq/energy_performance_preference",
+            "Values": ["balance_performance", "balance_power", "power"],
+            "DefaultIndex": 1,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "Cpu5Epp",
+            "Path": "/sys/devices/system/cpu/cpu5/cpufreq/energy_performance_preference",
+            "Values": ["balance_performance", "balance_power", "power"],
+            "DefaultIndex": 1,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "Cpu6Epp",
+            "Path": "/sys/devices/system/cpu/cpu6/cpufreq/energy_performance_preference",
+            "Values": ["balance_performance", "balance_power", "power"],
+            "DefaultIndex": 1,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "Cpu7Epp",
+            "Path": "/sys/devices/system/cpu/cpu7/cpufreq/energy_performance_preference",
+            "Values": ["balance_performance", "balance_power", "power"],
+            "DefaultIndex": 1,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "Cpu8Epp",
+            "Path": "/sys/devices/system/cpu/cpu8/cpufreq/energy_performance_preference",
+            "Values": ["balance_performance", "balance_power", "power"],
+            "DefaultIndex": 1,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "Cpu9Epp",
+            "Path": "/sys/devices/system/cpu/cpu9/cpufreq/energy_performance_preference",
+            "Values": ["balance_performance", "balance_power", "power"],
+            "DefaultIndex": 1,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "Cpu10Epp",
+            "Path": "/sys/devices/system/cpu/cpu10/cpufreq/energy_performance_preference",
+            "Values": ["balance_performance", "balance_power", "power"],
+            "DefaultIndex": 1,
+            "ResetOnInit": true
+        },
+        {
+            "Name": "Cpu11Epp",
+            "Path": "/sys/devices/system/cpu/cpu11/cpufreq/energy_performance_preference",
+            "Values": ["balance_performance", "balance_power", "power"],
+            "DefaultIndex": 1,
+            "ResetOnInit": true
+        }
+    ],
+    "Actions": [
+        {
+            "PowerHint": "FIXED_PERFORMANCE",
+            "Type": "EndHint",
+            "Duration": 0,
+            "Value": "PROFILE_MEDIA_PLAYBACK"
+        },
+        {
+            "PowerHint": "FIXED_PERFORMANCE",
+            "Node": "SocSlider",
+            "Duration": 0,
+            "Value": "performance"
+        },
+        {
+            "PowerHint": "LOW_POWER",
+            "Node": "SocSlider",
+            "Duration": 0,
+            "Value": "low-power"
+        },
+        {
+            "PowerHint": "LOW_POWER",
+            "Node": "Cpu0Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "LOW_POWER",
+            "Node": "Cpu1Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "LOW_POWER",
+            "Node": "Cpu2Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "LOW_POWER",
+            "Node": "Cpu3Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "LOW_POWER",
+            "Node": "Cpu4Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "LOW_POWER",
+            "Node": "Cpu5Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "LOW_POWER",
+            "Node": "Cpu6Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "LOW_POWER",
+            "Node": "Cpu7Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "LOW_POWER",
+            "Node": "Cpu8Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "LOW_POWER",
+            "Node": "Cpu9Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "LOW_POWER",
+            "Node": "Cpu10Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "LOW_POWER",
+            "Node": "Cpu11Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "PROFILE_MEDIA_PLAYBACK",
+            "Node": "TopAppCpuset",
+            "Duration": 0,
+            "Value": "4-11"
+        },
+        {
+            "PowerHint": "PROFILE_MEDIA_PLAYBACK",
+            "Node": "CDCpuset",
+            "Duration": 0,
+            "Value": "4-11"
+        },
+        {
+            "PowerHint": "PROFILE_MEDIA_PLAYBACK",
+            "Node": "FGCpuset",
+            "Duration": 0,
+            "Value": "4-11"
+        },
+        {
+            "PowerHint": "PROFILE_MEDIA_PLAYBACK",
+            "Node": "FGWinCpuset",
+            "Duration": 0,
+            "Value": "4-11"
+        },
+        {
+            "PowerHint": "PROFILE_MEDIA_PLAYBACK",
+            "Type": "EndHint",
+            "Duration": 0,
+            "Value": "FIXED_PERFORMANCE"
+        },
+        {
+            "PowerHint": "PROFILE_MEDIA_PLAYBACK",
+            "Node": "TopAppUclamp",
+            "Duration": 0,
+            "Value": "0"
+        },
+        {
+            "PowerHint": "PROFILE_MEDIA_PLAYBACK",
+            "Node": "SchedLoadBalance",
+            "Duration": 0,
+            "Value": "0"
+        },
+        {
+            "PowerHint": "PROFILE_MEDIA_PLAYBACK",
+            "Node": "WorkQueueAffinity",
+            "Duration": 0,
+            "Value": "ff0"
+        },
+        {
+            "PowerHint": "AI_CPU_BOOST",
+            "Type": "EndHint",
+            "Duration": 0,
+            "Value": "PROFILE_MEDIA_PLAYBACK"
+        },
+        {
+            "PowerHint": "AI_CPU_BOOST",
+            "Node": "SocSlider",
+            "Duration": 0,
+            "Value": "balanced 3"
+        },
+        {
+            "PowerHint": "AC_CPU_BOOST",
+            "Node": "SocSlider",
+            "Duration": 0,
+            "Value": "balanced 4"
+        },
+        {
+            "PowerHint": "LAUNCH",
+            "Node": "TopAppUclamp",
+            "Duration": 1500,
+            "Value": "40"
+        },
+        {
+            "PowerHint": "LAUNCH",
+            "Node": "SocSlider",
+            "Duration": 1500,
+            "Value": "balanced 2"
+        },
+        {
+            "PowerHint": "GAME",
+            "Node": "SocSlider",
+            "Duration": 0,
+            "Value": "balanced 3"
+        }
+    ]
+}
