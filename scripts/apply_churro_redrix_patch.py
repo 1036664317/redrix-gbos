@@ -471,6 +471,7 @@ EOF
   _redrix_audio_dir="${REDRIX_AUDIO_DIR:-/root/gbos/chromebook/audio}"
   [ -f "$_redrix_audio_dir/dsp.ini" ] && cp "$_redrix_audio_dir/dsp.ini" "$d/dsp.ini"
   [ -f "$_redrix_audio_dir/volume_curves.xml" ] && cp "$_redrix_audio_dir/volume_curves.xml" "$d/volume_curves.xml"
+  [ -f "$_redrix_audio_dir/mixer_paths.xml" ] && cp "$_redrix_audio_dir/mixer_paths.xml" "$d/mixer_paths.xml"
   find "$d" -exec chown -h root:root {} + -exec setfattr -h -n security.selinux -v "$CFG" {} \;
 done
 if [ -f "${REDRIX_AUDIO_DIR:-/root/gbos/chromebook/audio}/redrix-audio-disable-sci.rc" ]; then

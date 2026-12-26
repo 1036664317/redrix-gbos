@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HP Elite Dragonfly (redrix): keep MAX98390 Spk Switches enabled at top level to prevent
+     end-of-playback amp power-down pop; mute them explicitly when Headphone path is active. -->
+<mixer enum_mixer_numeric_fallback="true">
+	<ctl name="Stereo1 DAC MIXL DAC L1 Switch" value="0" />
+	<ctl name="Stereo1 DAC MIXR DAC R1 Switch" value="0" />
+	<ctl name="RECMIX1L CBJ Switch" value="1" />
+	<ctl name="IF1 01 ADC Swap Mux" value="L/L" />
+	<ctl name="CBJ Boost Volume" value="28" />
+	<ctl name="Stereo1 ADC L Mux" value="ADC1 L" />
+	<ctl name="Stereo1 ADC L1 Mux" value="ADC" />
+	<ctl name="Stereo1 ADC MIXL ADC2 Switch" value="0" />
+	<ctl name="Stereo1 ADC MIXL ADC1 Switch" value="1" />
+	<ctl name="Left DAI Sel Mux" value="Left" />
+	<ctl name="Tweeter Left DAI Sel Mux" value="Left" />
+	<ctl name="Right DAI Sel Mux" value="Right" />
+	<ctl name="Tweeter Right DAI Sel Mux" value="Right" />
+	<ctl name="Left Digital Volume" value="153" />
+	<ctl name="Tweeter Left Digital Volume" value="155" />
+	<ctl name="Right Digital Volume" value="153" />
+	<ctl name="Tweeter Right Digital Volume" value="155" />
+	<ctl name="Left Current Limit" value="2.20A" />
+	<ctl name="Tweeter Left Current Limit" value="2.20A" />
+	<ctl name="Right Current Limit" value="2.20A" />
+	<ctl name="Tweeter Right Current Limit" value="2.20A" />
+	<ctl name="Left Boost Clock Phase" value="0" />
+	<ctl name="Tweeter Left Boost Clock Phase" value="1" />
+	<ctl name="Right Boost Clock Phase" value="2" />
+	<ctl name="Tweeter Right Boost Clock Phase" value="3" />
+	<ctl name="Left Spk Switch" value="1" />
+	<ctl name="Right Spk Switch" value="1" />
+	<ctl name="TL Spk Switch" value="1" />
+	<ctl name="TR Spk Switch" value="1" />
+	<path name="Speaker" />
+	<path name="Headphone">
+		<ctl name="Left Spk Switch" value="0" />
+		<ctl name="Right Spk Switch" value="0" />
+		<ctl name="TL Spk Switch" value="0" />
+		<ctl name="TR Spk Switch" value="0" />
+		<ctl name="Headphone Jack Switch" value="1" />
+		<ctl name="Stereo1 DAC MIXL DAC L1 Switch" value="1" />
+		<ctl name="Stereo1 DAC MIXR DAC R1 Switch" value="1" />
+	</path>
+	<path name="InternalMic" />
+	<path name="Mic">
+		<ctl name="Headset Mic Switch" value="1" />
+	</path>
+	<path name="HDMI1" />
+	<path name="HDMI2" />
+	<path name="HDMI3" />
+	<path name="HDMI4" />
+</mixer>
