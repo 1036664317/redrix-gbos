@@ -167,6 +167,9 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   chmod 0644 "$WORK/vendor_root/etc/powerhint.json"
   setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/powerhint.json"
 
+  # Ensure reverted keyboard backlight daemon is purged if present in rolling baseline
+  rm -f "$WORK/vendor_root/bin/redrix_kbd_backlightd" "$WORK/vendor_root/etc/init/redrix-kbd-backlight.rc"
+
   if ! grep -q "redrix_otad_exec" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"; then
     printf "\n/vendor/bin/redrix_otad u:object_r:redrix_otad_exec:s0\n" >> "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
     setfattr -n security.selinux -v "$FC_CTX" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
