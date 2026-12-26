@@ -65,8 +65,9 @@ echo "=== [1/5] Compiling native C++ daemons (redrix_otad, redrix_ipu6_camd) ===
   -o "$OUT_DIR/redrix_ipu6_camd"
 "$NDK_STRIP" "$OUT_DIR/redrix_ipu6_camd"
 
-echo "=== [2/5] Building RedrixConvertibleOverlay.apk & RedrixUpdater.apk ==="
+echo "=== [2/5] Building RedrixConvertibleOverlay.apk, RedrixStatusBarOverlay.apk & RedrixUpdater.apk ==="
 bash "$ROOT_DIR/overlay/build_overlay.sh" "$OUT_DIR/RedrixConvertibleOverlay.apk"
+bash "$ROOT_DIR/overlay/statusbar/build_overlay.sh" "$OUT_DIR/RedrixStatusBarOverlay.apk"
 bash "$ROOT_DIR/updater-app/build_apk.sh" "$OUT_DIR/RedrixUpdater.apk"
 
 echo "=== [3/5] Building OTA-capable trampoline.kpart ==="
@@ -213,6 +214,10 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
   cp "$OUT_DIR/RedrixConvertibleOverlay.apk" "$WORK/sysext_root/overlay/RedrixConvertibleOverlay.apk"
   chmod 0644 "$WORK/sysext_root/overlay/RedrixConvertibleOverlay.apk"
   setfattr -n security.selinux -v "u:object_r:vendor_overlay_file:s0" "$WORK/sysext_root/overlay/RedrixConvertibleOverlay.apk"
+
+  cp "$OUT_DIR/RedrixStatusBarOverlay.apk" "$WORK/sysext_root/overlay/RedrixStatusBarOverlay.apk"
+  chmod 0644 "$WORK/sysext_root/overlay/RedrixStatusBarOverlay.apk"
+  setfattr -n security.selinux -v "u:object_r:vendor_overlay_file:s0" "$WORK/sysext_root/overlay/RedrixStatusBarOverlay.apk"
 
   cp "$ROOT_DIR/overlay/android.hardware.sensor.redrix.xml" "$WORK/sysext_root/etc/permissions/android.hardware.sensor.redrix.xml"
   chmod 0644 "$WORK/sysext_root/etc/permissions/android.hardware.sensor.redrix.xml"

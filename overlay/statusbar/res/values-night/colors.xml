@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark theme: dark opaque desktop status bar with white icons/clock -->
+<resources>
+    <color name="system_bar_background_opaque">#FF000000</color>
+    <color name="status_bar_clock_color">#FFFFFFFF</color>
+    <color name="light_mode_icon_color_single_tone">#FFFFFFFF</color>
+</resources>
