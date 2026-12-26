@@ -132,8 +132,12 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
 
   # Set keyboard backlight levels to 0% (off) and 100% (max, avoids intermediate PWM coil whine)
   KBD_IDC="$WORK/vendor_root/usr/idc/AT_Translated_Set_2_keyboard.idc"
-  if [[ -f "$KBD_IDC" ]] && ! grep -q "keyboard.backlight.brightnessLevels" "$KBD_IDC"; then
-    printf "\nkeyboard.backlight.brightnessLevels = 0,255\n" >> "$KBD_IDC"
+  if [[ -f "$KBD_IDC" ]]; then
+    grep -v "keyboard\.backlight\.brightnessLevels" "$KBD_IDC" > "$WORK/kbd_idc.tmp" || true
+    printf "\nkeyboard.backlight.brightnessLevels = 0,255\n" >> "$WORK/kbd_idc.tmp"
+    cat "$WORK/kbd_idc.tmp" > "$KBD_IDC"
+    rm -f "$WORK/kbd_idc.tmp"
+    chmod 0644 "$KBD_IDC"
     setfattr -n security.selinux -v "$IDC_CTX" "$KBD_IDC"
   fi
 

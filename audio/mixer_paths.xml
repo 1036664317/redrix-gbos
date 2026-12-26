@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- HP Elite Dragonfly (redrix): keep MAX98390 Spk Switches enabled at top level to prevent
-     end-of-playback amp power-down pop; mute them explicitly when Headphone path is active. -->
+<!-- HP Elite Dragonfly (redrix): MAX98390 quad-amp with hardware ramp-up/ramp-down pop suppression -->
 <mixer enum_mixer_numeric_fallback="true">
 	<ctl name="Stereo1 DAC MIXL DAC L1 Switch" value="0" />
 	<ctl name="Stereo1 DAC MIXR DAC R1 Switch" value="0" />
@@ -27,16 +26,21 @@
 	<ctl name="Tweeter Left Boost Clock Phase" value="1" />
 	<ctl name="Right Boost Clock Phase" value="2" />
 	<ctl name="Tweeter Right Boost Clock Phase" value="3" />
-	<ctl name="Left Spk Switch" value="1" />
-	<ctl name="Right Spk Switch" value="1" />
-	<ctl name="TL Spk Switch" value="1" />
-	<ctl name="TR Spk Switch" value="1" />
-	<path name="Speaker" />
+	<ctl name="Left Ramp Up Bypass Switch" value="0" />
+	<ctl name="Tweeter Left Ramp Up Bypass Switch" value="0" />
+	<ctl name="Right Ramp Up Bypass Switch" value="0" />
+	<ctl name="Tweeter Right Ramp Up Bypass Switch" value="0" />
+	<ctl name="Left Ramp Down Bypass Switch" value="0" />
+	<ctl name="Tweeter Left Ramp Down Bypass Switch" value="0" />
+	<ctl name="Right Ramp Down Bypass Switch" value="0" />
+	<ctl name="Tweeter Right Ramp Down Bypass Switch" value="0" />
+	<path name="Speaker">
+		<ctl name="Left Spk Switch" value="1" />
+		<ctl name="Right Spk Switch" value="1" />
+		<ctl name="TL Spk Switch" value="1" />
+		<ctl name="TR Spk Switch" value="1" />
+	</path>
 	<path name="Headphone">
-		<ctl name="Left Spk Switch" value="0" />
-		<ctl name="Right Spk Switch" value="0" />
-		<ctl name="TL Spk Switch" value="0" />
-		<ctl name="TR Spk Switch" value="0" />
 		<ctl name="Headphone Jack Switch" value="1" />
 		<ctl name="Stereo1 DAC MIXL DAC L1 Switch" value="1" />
 		<ctl name="Stereo1 DAC MIXR DAC R1 Switch" value="1" />
