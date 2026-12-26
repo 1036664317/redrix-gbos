@@ -140,6 +140,18 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   chmod 0644 "$WORK/vendor_root/etc/vintf/manifest/com.android.desktop.power.charge_control.xml"
   setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/vintf/manifest/com.android.desktop.power.charge_control.xml"
 
+  # Install HP Elite Dragonfly (redrix) B&O 3-band DRC + 8-band EQ dsp.ini and ChromeOS speaker volume curve
+  for _adir in "$WORK/vendor_root/etc/audio/sofrt5682" "$WORK/vendor_root/etc/audio/sofrt5682_hdmi"; do
+    if [[ -d "$_adir" ]]; then
+      cp "$ROOT_DIR/audio/dsp.ini" "$_adir/dsp.ini"
+      chmod 0644 "$_adir/dsp.ini"
+      setfattr -n security.selinux -v "$RC_CTX" "$_adir/dsp.ini"
+      cp "$ROOT_DIR/audio/volume_curves.xml" "$_adir/volume_curves.xml"
+      chmod 0644 "$_adir/volume_curves.xml"
+      setfattr -n security.selinux -v "$RC_CTX" "$_adir/volume_curves.xml"
+    fi
+  done
+
   if ! grep -q "redrix_otad_exec" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"; then
     printf "\n/vendor/bin/redrix_otad u:object_r:redrix_otad_exec:s0\n" >> "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
     setfattr -n security.selinux -v "$FC_CTX" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"

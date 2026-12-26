@@ -468,6 +468,9 @@ EOF
 EOF
   cp "$A/${boards[0]}/volume_curves.xml" "$d/"
   [ -f "$A/${boards[0]}/dsp.ini" ] && cp "$A/${boards[0]}/dsp.ini" "$d/"
+  _redrix_audio_dir="${REDRIX_AUDIO_DIR:-/root/gbos/chromebook/audio}"
+  [ -f "$_redrix_audio_dir/dsp.ini" ] && cp "$_redrix_audio_dir/dsp.ini" "$d/dsp.ini"
+  [ -f "$_redrix_audio_dir/volume_curves.xml" ] && cp "$_redrix_audio_dir/volume_curves.xml" "$d/volume_curves.xml"
   find "$d" -exec chown -h root:root {} + -exec setfattr -h -n security.selinux -v "$CFG" {} \;
 done
 

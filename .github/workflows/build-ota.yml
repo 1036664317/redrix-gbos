@@ -5,6 +5,7 @@ on:
     branches: [ main ]
     paths:
       - '.github/workflows/build-ota.yml'
+      - 'audio/**'
       - 'ota/**'
       - 'camera/**'
       - 'fingerprint/**'
