@@ -169,7 +169,11 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   "$FSCK_EROFS" "$WORK/vendor_out.img"
   gzip -c -6 "$WORK/vendor_out.img" > "$OUT_DIR/vendor_a.img.gz"
   PART_ARGS+=(--part "vendor_a=$OUT_DIR/vendor_a.img.gz")
-  DELTA_ARGS+=(--delta-part "vendor_a=$WORK/vendor_in.img:$WORK/vendor_out.img")
+  if ! cmp -s "$WORK/vendor_in.img" "$WORK/vendor_out.img"; then
+    DELTA_ARGS+=(--delta-part "vendor_a=$WORK/vendor_in.img:$WORK/vendor_out.img")
+  else
+    echo "[SKIP] vendor_a unchanged from baseline; omitting from delta OTA"
+  fi
 fi
 
 if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
@@ -244,7 +248,11 @@ EORC
   "$FSCK_EROFS" "$WORK/sysext_out.img"
   gzip -c -6 "$WORK/sysext_out.img" > "$OUT_DIR/system_ext_a.img.gz"
   PART_ARGS+=(--part "system_ext_a=$OUT_DIR/system_ext_a.img.gz")
-  DELTA_ARGS+=(--delta-part "system_ext_a=$WORK/sysext_in.img:$WORK/sysext_out.img")
+  if ! cmp -s "$WORK/sysext_in.img" "$WORK/sysext_out.img"; then
+    DELTA_ARGS+=(--delta-part "system_ext_a=$WORK/sysext_in.img:$WORK/sysext_out.img")
+  else
+    echo "[SKIP] system_ext_a unchanged from baseline; omitting from delta OTA"
+  fi
 fi
 
 echo "=== [5/5] Packing .gota OTA package(s) & manifest.json ==="

@@ -165,3 +165,17 @@ jobs:
           gh release create "$TAG" "${FILES[@]}" \
             --title "Redrix OTA ${TAG}" \
             --notes-file /tmp/release_notes.md
+
+      - name: Advance rolling baseline for next delta OTA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.baseline_tag || 'baseline' }}"
+          BASE_FILES=()
+          [[ -f out/ci_release/vendor_a.img.gz ]] && BASE_FILES+=(out/ci_release/vendor_a.img.gz)
+          [[ -f out/ci_release/system_ext_a.img.gz ]] && BASE_FILES+=(out/ci_release/system_ext_a.img.gz)
+          if [[ "${#BASE_FILES[@]}" -gt 0 ]] && gh release view "$TAG" >/dev/null 2>&1; then
+            echo "[INFO] Updating rolling baseline '$TAG' to match ${GITHUB_SHA::7} so next release generates a tiny delta OTA..."
+            gh release upload "$TAG" "${BASE_FILES[@]}" --clobber
+          fi
