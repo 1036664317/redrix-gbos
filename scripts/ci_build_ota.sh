@@ -130,6 +130,13 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   chmod 0644 "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
   setfattr -n security.selinux -v "$IDC_CTX" "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
 
+  # Set keyboard backlight levels to 0% (off) and 100% (max, avoids intermediate PWM coil whine)
+  KBD_IDC="$WORK/vendor_root/usr/idc/AT_Translated_Set_2_keyboard.idc"
+  if [[ -f "$KBD_IDC" ]] && ! grep -q "keyboard.backlight.brightnessLevels" "$KBD_IDC"; then
+    printf "\nkeyboard.backlight.brightnessLevels = 0,255\n" >> "$KBD_IDC"
+    setfattr -n security.selinux -v "$IDC_CTX" "$KBD_IDC"
+  fi
+
   # Restore CrOS EC charge-control HAL rc + VINTF (Churro security-software drops them for generic PCs,
   # but redrix has a real /dev/cros_ec for 80% battery charging optimization).
   cp "$ROOT_DIR/power/hal_desktop_charge_control_default.rc" "$WORK/vendor_root/etc/init/hal_desktop_charge_control_default.rc"
