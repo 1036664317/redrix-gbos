@@ -86,6 +86,8 @@ fi
 # Locate erofs tools (project-churro tools/bin or system erofs-utils)
 FSCK_EROFS="$(command -v fsck.erofs || echo "$ROOT_DIR/project-churro/tools/bin/fsck.erofs")"
 MKFS_EROFS="$(command -v mkfs.erofs || echo "$ROOT_DIR/project-churro/tools/bin/mkfs.erofs")"
+MKFS_WORKERS=()
+"$MKFS_EROFS" --help 2>&1 | grep -q -- --workers && MKFS_WORKERS=(--workers="$(nproc)")
 
 PART_ARGS=()
 DELTA_ARGS=()
@@ -148,7 +150,7 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
     setfattr -n security.selinux -v "$CIL_CTX" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
   fi
 
-  "$MKFS_EROFS" -zlz4hc,12 -C262144 -T0 --workers="$(nproc)" \
+  "$MKFS_EROFS" -zlz4hc,12 -C262144 -T0 "${MKFS_WORKERS[@]}" \
     -U c1dea119-887f-5382-87f8-0fc5aca56a5c \
     --mount-point=/vendor \
     "$WORK/vendor_out.img" "$WORK/vendor_root"
@@ -223,7 +225,7 @@ EORC
     setfattr -n security.selinux -v "$SSEC_CTX" "$WORK/sysext_root/etc/init/zz-churro-security.rc"
   fi
 
-  "$MKFS_EROFS" -zlz4hc,12 -C262144 -T0 --workers="$(nproc)" \
+  "$MKFS_EROFS" -zlz4hc,12 -C262144 -T0 "${MKFS_WORKERS[@]}" \
     -U cc7b99ca-15c5-5cf1-86af-97bcfc7de0c1 \
     --mount-point=/system_ext \
     "$WORK/sysext_out.img" "$WORK/sysext_root"

@@ -4,6 +4,7 @@ on:
   push:
     branches: [ main ]
     paths:
+      - '.github/workflows/build-ota.yml'
       - 'ota/**'
       - 'camera/**'
       - 'fingerprint/**'
@@ -124,7 +125,7 @@ jobs:
           BUILD_ID="v$(date -u +%Y%m%d.%H%M)-${SHORT_SHA}"
           DESC="${{ inputs.description || 'Redrix Googlebook OS OTA' }} (${MODE})"
 
-          bash scripts/ci_build_ota.sh \
+          sudo -E env "PATH=$PATH" bash scripts/ci_build_ota.sh \
             --build-id "$BUILD_ID" \
             --desc "$DESC" \
             --out-dir out/ci_release \
