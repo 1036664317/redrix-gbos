@@ -130,11 +130,12 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   chmod 0644 "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
   setfattr -n security.selinux -v "$IDC_CTX" "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
 
-  # Restore 5-level keyboard backlight stepping (adjustable via Alt+Brightness keys)
+  # Biased keyboard backlight curve (0,20,40,80,85,90,95,100%): default middle toggle lands in
+  # the quiet >=80% PWM zone (no coil whine) while still allowing dimming down to 40%/20%/0%.
   KBD_IDC="$WORK/vendor_root/usr/idc/AT_Translated_Set_2_keyboard.idc"
   if [[ -f "$KBD_IDC" ]]; then
     grep -v "keyboard\.backlight\.brightnessLevels" "$KBD_IDC" > "$WORK/kbd_idc.tmp" || true
-    printf "\nkeyboard.backlight.brightnessLevels = 0,51,102,153,204,255\n" >> "$WORK/kbd_idc.tmp"
+    printf "\nkeyboard.backlight.brightnessLevels = 0,51,102,204,217,230,243,255\n" >> "$WORK/kbd_idc.tmp"
     cat "$WORK/kbd_idc.tmp" > "$KBD_IDC"
     rm -f "$WORK/kbd_idc.tmp"
     chmod 0644 "$KBD_IDC"
