@@ -182,10 +182,8 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   chmod 0644 "$WORK/vendor_root/etc/powerhint.json"
   setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/powerhint.json"
 
-  # Install redrix kernel power and 16GB RAM sysctl tuning (disable NMI watchdog, 15s dirty writeback, swappiness=60)
-  cp "$ROOT_DIR/power/redrix-kernel-tuning.rc" "$WORK/vendor_root/etc/init/redrix-kernel-tuning.rc"
-  chmod 0644 "$WORK/vendor_root/etc/init/redrix-kernel-tuning.rc"
-  setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/init/redrix-kernel-tuning.rc"
+  # Purge old vendor_init copy (moved to /system_ext/etc/init so init can write proc_dirty)
+  rm -f "$WORK/vendor_root/etc/init/redrix-kernel-tuning.rc"
 
   # Install calibrated 500-nit displayconfig for redrix BOE 2678 internal panel
   mkdir -p "$WORK/vendor_root/etc/displayconfig"
@@ -250,6 +248,11 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
   cp "$ROOT_DIR/ota/redrix-ota-trigger.rc" "$WORK/sysext_root/etc/init/redrix-ota-trigger.rc"
   chmod 0644 "$WORK/sysext_root/etc/init/redrix-ota-trigger.rc"
   setfattr -n security.selinux -v "u:object_r:system_file:s0" "$WORK/sysext_root/etc/init/redrix-ota-trigger.rc"
+
+  # Install redrix kernel power and 16GB RAM sysctl tuning under system_ext (runs as init, allowed to write proc_dirty)
+  cp "$ROOT_DIR/power/redrix-kernel-tuning.rc" "$WORK/sysext_root/etc/init/redrix-kernel-tuning.rc"
+  chmod 0644 "$WORK/sysext_root/etc/init/redrix-kernel-tuning.rc"
+  setfattr -n security.selinux -v "u:object_r:system_file:s0" "$WORK/sysext_root/etc/init/redrix-kernel-tuning.rc"
 
   # Extend AudioFlinger standby timeout from 3s to 10min (600000ms) to eliminate 3s/6s pop,
   # and enable Google's 16GB RAM ART compiler inlining tuning (redrix has 16GB RAM).
