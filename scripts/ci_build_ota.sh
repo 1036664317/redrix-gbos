@@ -182,6 +182,11 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   chmod 0644 "$WORK/vendor_root/etc/powerhint.json"
   setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/powerhint.json"
 
+  # Install redrix kernel power and 16GB RAM sysctl tuning (disable NMI watchdog, 15s dirty writeback, swappiness=60)
+  cp "$ROOT_DIR/power/redrix-kernel-tuning.rc" "$WORK/vendor_root/etc/init/redrix-kernel-tuning.rc"
+  chmod 0644 "$WORK/vendor_root/etc/init/redrix-kernel-tuning.rc"
+  setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/init/redrix-kernel-tuning.rc"
+
   # Install calibrated 500-nit displayconfig for redrix BOE 2678 internal panel
   mkdir -p "$WORK/vendor_root/etc/displayconfig"
   cp "$ROOT_DIR/power/display_id_4614471226077136640.xml" "$WORK/vendor_root/etc/displayconfig/display_id_4614471226077136640.xml"

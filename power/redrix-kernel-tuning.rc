@@ -1,0 +1,11 @@
+# Kernel power and 16GB RAM tuning for HP Elite Dragonfly Chromebook (redrix)
+on property:sys.boot_completed=1
+    # Disable periodic NMI watchdog PMU interrupts to reduce idle CPU wakeups
+    write /proc/sys/kernel/nmi_watchdog 0
+
+    # Coalesce NVMe dirty page writebacks to 15s (default 5s) to let SSD stay in low power longer
+    write /proc/sys/vm/dirty_writeback_centisecs 1500
+    write /proc/sys/vm/dirty_expire_centisecs 3000
+
+    # Reduce ZRAM swap aggressiveness for 16GB RAM (stock init.common.rc sets 150)
+    write /proc/sys/vm/swappiness 60
