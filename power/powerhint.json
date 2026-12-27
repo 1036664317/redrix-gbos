@@ -22,10 +22,12 @@
             "Name": "TopAppUclamp",
             "Path": "/dev/cpuctl/top-app/cpu.uclamp.min",
             "Values": [
-                "40",
+                "60",
+                "50",
+                "35",
                 "0"
             ],
-            "DefaultIndex": 1,
+            "DefaultIndex": 3,
             "ResetOnInit": true
         },
         {
@@ -361,22 +363,107 @@
             "Value": "balanced 4"
         },
         {
+            "PowerHint": "INTERACTION",
+            "Node": "TopAppUclamp",
+            "Duration": 500,
+            "Value": "35"
+        },
+        {
+            "PowerHint": "INTERACTION",
+            "Node": "Cpu0Epp",
+            "Duration": 500,
+            "Value": "balance_performance"
+        },
+        {
+            "PowerHint": "INTERACTION",
+            "Node": "Cpu1Epp",
+            "Duration": 500,
+            "Value": "balance_performance"
+        },
+        {
+            "PowerHint": "INTERACTION",
+            "Node": "Cpu2Epp",
+            "Duration": 500,
+            "Value": "balance_performance"
+        },
+        {
+            "PowerHint": "INTERACTION",
+            "Node": "Cpu3Epp",
+            "Duration": 500,
+            "Value": "balance_performance"
+        },
+        {
             "PowerHint": "LAUNCH",
             "Node": "TopAppUclamp",
             "Duration": 1500,
-            "Value": "40"
+            "Value": "60"
+        },
+        {
+            "PowerHint": "LAUNCH",
+            "Node": "Cpu0Epp",
+            "Duration": 1500,
+            "Value": "balance_performance"
+        },
+        {
+            "PowerHint": "LAUNCH",
+            "Node": "Cpu1Epp",
+            "Duration": 1500,
+            "Value": "balance_performance"
+        },
+        {
+            "PowerHint": "LAUNCH",
+            "Node": "Cpu2Epp",
+            "Duration": 1500,
+            "Value": "balance_performance"
+        },
+        {
+            "PowerHint": "LAUNCH",
+            "Node": "Cpu3Epp",
+            "Duration": 1500,
+            "Value": "balance_performance"
         },
         {
             "PowerHint": "LAUNCH",
             "Node": "SocSlider",
             "Duration": 1500,
-            "Value": "balanced 2"
+            "Value": "balanced 1"
+        },
+        {
+            "PowerHint": "GAME",
+            "Node": "TopAppUclamp",
+            "Duration": 0,
+            "Value": "50"
+        },
+        {
+            "PowerHint": "GAME",
+            "Node": "Cpu0Epp",
+            "Duration": 0,
+            "Value": "balance_performance"
+        },
+        {
+            "PowerHint": "GAME",
+            "Node": "Cpu1Epp",
+            "Duration": 0,
+            "Value": "balance_performance"
+        },
+        {
+            "PowerHint": "GAME",
+            "Node": "Cpu2Epp",
+            "Duration": 0,
+            "Value": "balance_performance"
+        },
+        {
+            "PowerHint": "GAME",
+            "Node": "Cpu3Epp",
+            "Duration": 0,
+            "Value": "balance_performance"
         },
         {
             "PowerHint": "GAME",
             "Node": "SocSlider",
             "Duration": 0,
-            "Value": "balanced 3"
+            "Value": "balanced 2"
         }
     ]
 }
+

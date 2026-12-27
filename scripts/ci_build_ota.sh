@@ -246,13 +246,13 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
   chmod 0644 "$WORK/sysext_root/etc/init/redrix-ota-trigger.rc"
   setfattr -n security.selinux -v "u:object_r:system_file:s0" "$WORK/sysext_root/etc/init/redrix-ota-trigger.rc"
 
-  # Extend AudioFlinger standby timeout from 3s to 10min (600000ms) so dras does not
-  # close the SOF/MAX98390 PCM stream between pauses/notifications (eliminates 3s/6s pop).
+  # Extend AudioFlinger standby timeout from 3s to 10min (600000ms) to eliminate 3s/6s pop,
+  # and enable Google's 16GB RAM ART compiler inlining tuning (redrix has 16GB RAM).
   SYSEXT_PROP="$WORK/sysext_root/etc/build.prop"
   if [[ -f "$SYSEXT_PROP" ]]; then
     BP_CTX="$(getfattr -n security.selinux --only-values "$SYSEXT_PROP" 2>/dev/null || echo "u:object_r:system_file:s0")"
-    grep -v "^ro\.audio\.flinger_standbytime_ms=" "$SYSEXT_PROP" > "$WORK/se_bp.tmp" || true
-    printf "\nro.audio.flinger_standbytime_ms=600000\n" >> "$WORK/se_bp.tmp"
+    grep -vE "^(ro\.audio\.flinger_standbytime_ms|dalvik\.vm\.inline-max-total-instructions|dalvik\.vm\.inline-max-instructions-for-small-method)=" "$SYSEXT_PROP" > "$WORK/se_bp.tmp" || true
+    printf "\nro.audio.flinger_standbytime_ms=600000\ndalvik.vm.inline-max-total-instructions=1280\ndalvik.vm.inline-max-instructions-for-small-method=5\n" >> "$WORK/se_bp.tmp"
     cat "$WORK/se_bp.tmp" > "$SYSEXT_PROP"
     rm -f "$WORK/se_bp.tmp"
     chmod 0600 "$SYSEXT_PROP"
