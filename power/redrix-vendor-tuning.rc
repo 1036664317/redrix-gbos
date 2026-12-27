@@ -1,8 +1,22 @@
-# Vendor-init kernel power and 16GB RAM tuning for HP Elite Dragonfly Chromebook (redrix)
-# Runs under u:r:vendor_init:s0 which has SELinux permission to write swappiness and nmi_watchdog.
+# Vendor-init kernel power, 16GB RAM, and Wi-Fi 6E TCP tuning for HP Elite Dragonfly Chromebook (redrix)
+# Runs under u:r:vendor_init:s0 which has SELinux permission to write swappiness, nmi_watchdog, and net sysctls.
 on property:sys.boot_completed=1
     # Disable periodic NMI watchdog PMU interrupts to reduce idle CPU wakeups
     write /proc/sys/kernel/nmi_watchdog 0
 
     # Reduce ZRAM swap aggressiveness for 16GB RAM (stock init.common.rc sets 150)
     write /proc/sys/vm/swappiness 60
+
+    # Google desktop Wi-Fi 6E high-throughput / low-latency TCP tuning (from init.fatcat.rc)
+    write /proc/sys/net/core/rmem_max 2097152
+    write /proc/sys/net/core/wmem_max 2097152
+    write /proc/sys/net/ipv4/tcp_rmem "8192 262144 16777216"
+    write /proc/sys/net/ipv4/tcp_wmem "8192 262144 8388608"
+    write /proc/sys/net/core/rmem_default 262144
+    write /proc/sys/net/core/wmem_default 262144
+    write /proc/sys/net/ipv4/tcp_mtu_probing 1
+    write /proc/sys/net/ipv4/tcp_mem "196608 262144 393216"
+    write /proc/sys/net/ipv4/tcp_slow_start_after_idle 0
+    write /proc/sys/net/core/netdev_max_backlog 16384
+    write /proc/sys/net/ipv4/tcp_max_syn_backlog 8192
+
