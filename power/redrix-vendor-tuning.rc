@@ -1,0 +1,8 @@
+# Vendor-init kernel power and 16GB RAM tuning for HP Elite Dragonfly Chromebook (redrix)
+# Runs under u:r:vendor_init:s0 which has SELinux permission to write swappiness and nmi_watchdog.
+on property:sys.boot_completed=1
+    # Disable periodic NMI watchdog PMU interrupts to reduce idle CPU wakeups
+    write /proc/sys/kernel/nmi_watchdog 0
+
+    # Reduce ZRAM swap aggressiveness for 16GB RAM (stock init.common.rc sets 150)
+    write /proc/sys/vm/swappiness 60

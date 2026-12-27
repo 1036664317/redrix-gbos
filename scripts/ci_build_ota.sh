@@ -182,8 +182,11 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   chmod 0644 "$WORK/vendor_root/etc/powerhint.json"
   setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/powerhint.json"
 
-  # Purge old vendor_init copy (moved to /system_ext/etc/init so init can write proc_dirty)
+  # Purge old vendor copy of redrix-kernel-tuning.rc and install vendor_init half (swappiness + nmi_watchdog)
   rm -f "$WORK/vendor_root/etc/init/redrix-kernel-tuning.rc"
+  cp "$ROOT_DIR/power/redrix-vendor-tuning.rc" "$WORK/vendor_root/etc/init/redrix-vendor-tuning.rc"
+  chmod 0644 "$WORK/vendor_root/etc/init/redrix-vendor-tuning.rc"
+  setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/init/redrix-vendor-tuning.rc"
 
   # Install calibrated 500-nit displayconfig for redrix BOE 2678 internal panel
   mkdir -p "$WORK/vendor_root/etc/displayconfig"
