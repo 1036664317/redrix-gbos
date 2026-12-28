@@ -11,6 +11,8 @@
 (typetransition init redrix_color_apply_exec process redrix_color_apply)
 (allow init redrix_color_apply_exec (file (read getattr map execute open)))
 (allow init redrix_color_apply (process (transition)))
+(dontaudit init redrix_color_apply (process (noatsecure)))
+(allow init redrix_color_apply (process (siginh rlimitinh)))
 (allow redrix_color_apply redrix_color_apply_exec (file (entrypoint read getattr map execute open)))
 (allow redrix_color_apply init (fd (use)))
 (allow redrix_color_apply self (process (fork sigchld)))
@@ -25,3 +27,5 @@
 (allow surfaceflinger redrix_color_apply (binder (transfer)))
 (allow redrix_color_apply surfaceflinger (fd (use)))
 (allow redrix_color_apply redrix_ota_ctrl_prop (file (read getattr map open)))
+(allow redrix_color_apply sysfs_devices_system_cpu (file (read write open getattr)))
+

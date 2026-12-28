@@ -360,6 +360,10 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
     printf "\n" >> "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
     cat "$ROOT_DIR/power/sepolicy_redrix_color.cil" >> "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
     setfattr -n security.selinux -v "$SCIL_CTX" "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
+  elif ! grep -q "redrix_color_apply sysfs_devices_system_cpu" "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"; then
+    SCIL_CTX="$(getfattr -n security.selinux --only-values "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil")"
+    printf "\n(dontaudit init redrix_color_apply (process (noatsecure)))\n(allow init redrix_color_apply (process (siginh rlimitinh)))\n(allow redrix_color_apply sysfs_devices_system_cpu (file (read write open getattr)))\n" >> "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
+    setfattr -n security.selinux -v "$SCIL_CTX" "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
   fi
 
   # Disable udsattestation binder wait loop when Ti50/GSC is absent

@@ -34,3 +34,28 @@ case "$MODE" in
     /system/bin/service call SurfaceFlinger 1015 i32 0 >/dev/null 2>&1
     ;;
 esac
+
+# Enforce persistent hardware CPU frequency caps (immune to PowerHAL touch/launch resets)
+PMODE="$(/system/bin/getprop persist.redrix.power.mode)"
+case "$PMODE" in
+  powersave)
+    P_MAX=1500000
+    E_MAX=1800000
+    ;;
+  performance)
+    P_MAX=4400000
+    E_MAX=3300000
+    ;;
+  *)
+    P_MAX=3000000
+    E_MAX=2600000
+    ;;
+esac
+
+for c in 0 1 2 3; do
+  echo "$P_MAX" > "/sys/devices/system/cpu/cpu${c}/cpufreq/scaling_max_freq" 2>/dev/null || true
+done
+for c in 4 5 6 7 8 9 10 11; do
+  echo "$E_MAX" > "/sys/devices/system/cpu/cpu${c}/cpufreq/scaling_max_freq" 2>/dev/null || true
+done
+
