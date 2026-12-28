@@ -8,11 +8,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Bundle;
@@ -271,6 +274,13 @@ public class MainActivity extends Activity {
         return d;
     }
 
+    private Drawable rippleBg(int fillColor, int fgColor, int radiusDp) {
+        int rippleColor = (fgColor & 0x00FFFFFF) | 0x38000000;
+        GradientDrawable content = roundBg(fillColor, 0, radiusDp);
+        GradientDrawable mask = roundBg(Color.WHITE, 0, radiusDp);
+        return new RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask);
+    }
+
     private LinearLayout makeCard(LinearLayout parent, String title) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -339,7 +349,7 @@ public class MainActivity extends Activity {
         b.setTextColor(fgColor);
         b.setTextSize(14);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        b.setBackground(roundBg(bgColor, 0, 20));
+        b.setBackground(rippleBg(bgColor, fgColor, 20));
         b.setPadding(dp(18), dp(10), dp(18), dp(10));
         b.setMinHeight(dp(40));
         return b;
@@ -757,8 +767,9 @@ public class MainActivity extends Activity {
         String[] keys = {"powersave", "balanced", "performance"};
         for (int i = 0; i < btns.length; i++) {
             boolean active = keys[i].equals(currentPowerMode);
-            btns[i].setBackground(roundBg(active ? colPrimary : Color.TRANSPARENT, 0, 18));
-            btns[i].setTextColor(active ? colOnPrimary : colOnSurfaceVar);
+            int fg = active ? colOnPrimary : colOnSurfaceVar;
+            btns[i].setBackground(rippleBg(active ? colPrimary : Color.TRANSPARENT, fg, 18));
+            btns[i].setTextColor(fg);
         }
     }
 
@@ -779,8 +790,9 @@ public class MainActivity extends Activity {
         String[] keys = {"light", "normal", "firm"};
         for (int i = 0; i < btns.length; i++) {
             boolean active = keys[i].equals(currentTouchpadForce);
-            btns[i].setBackground(roundBg(active ? colPrimary : Color.TRANSPARENT, 0, 18));
-            btns[i].setTextColor(active ? colOnPrimary : colOnSurfaceVar);
+            int fg = active ? colOnPrimary : colOnSurfaceVar;
+            btns[i].setBackground(rippleBg(active ? colPrimary : Color.TRANSPARENT, fg, 18));
+            btns[i].setTextColor(fg);
         }
     }
 
@@ -816,8 +828,9 @@ public class MainActivity extends Activity {
         String[] keys = {"srgb", "vivid", "warm", "cinema"};
         for (int i = 0; i < btns.length; i++) {
             boolean active = keys[i].equals(currentDisplayColor);
-            btns[i].setBackground(roundBg(active ? colPrimary : Color.TRANSPARENT, 0, 20));
-            btns[i].setTextColor(active ? colOnPrimary : colOnSurfaceVar);
+            int fg = active ? colOnPrimary : colOnSurfaceVar;
+            btns[i].setBackground(rippleBg(active ? colPrimary : Color.TRANSPARENT, fg, 20));
+            btns[i].setTextColor(fg);
         }
     }
 
@@ -834,8 +847,9 @@ public class MainActivity extends Activity {
         String[] keys = {"balanced", "stock", "vocal", "cinema"};
         for (int i = 0; i < btns.length; i++) {
             boolean active = keys[i].equals(currentAudioPreset);
-            btns[i].setBackground(roundBg(active ? colPrimary : Color.TRANSPARENT, 0, 20));
-            btns[i].setTextColor(active ? colOnPrimary : colOnSurfaceVar);
+            int fg = active ? colOnPrimary : colOnSurfaceVar;
+            btns[i].setBackground(rippleBg(active ? colPrimary : Color.TRANSPARENT, fg, 20));
+            btns[i].setTextColor(fg);
         }
     }
 
