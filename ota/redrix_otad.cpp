@@ -834,6 +834,24 @@ static void send_http(int fd, int code, const char* status, const char* ctype, c
     if (!body.empty()) send_all(fd, body.data(), body.size());
 }
 
+static int read_cpu_temp_c() {
+    for (int i = 0; i < 16; ++i) {
+        std::string base = "/sys/class/thermal/thermal_zone" + std::to_string(i);
+        std::ifstream tf(base + "/type");
+        if (!tf) continue;
+        std::string type;
+        std::getline(tf, type);
+        if (trim(type) == "x86_pkg_temp") {
+            std::ifstream vf(base + "/temp");
+            int milli = 0;
+            if (vf >> milli && milli > 0) {
+                return (milli + 500) / 1000;
+            }
+        }
+    }
+    return -1;
+}
+
 static std::string build_status_json() {
     std::string st, msg;
     uint64_t done = 0, total = 0;
@@ -851,11 +869,13 @@ static std::string build_status_json() {
     bool has_staged = !busy && read_staged_header(&staged);
     LastResult last = read_last_result();
     std::string fp = get_sysprop("ro.build.fingerprint");
+    int cpu_temp_c = read_cpu_temp_c();
 
     std::ostringstream oss;
     oss << "{"
         << "\"ok\":true,"
         << "\"busy\":" << (busy ? "true" : "false") << ","
+        << "\"cpu_temp_c\":" << cpu_temp_c << ","
         << "\"state\":\"" << json_escape(st) << "\","
         << "\"message\":\"" << json_escape(msg) << "\","
         << "\"bytes_done\":" << done << ","

@@ -223,6 +223,9 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
     printf "\n" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
     cat "$ROOT_DIR/ota/sepolicy_redrix_otad.cil" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
     setfattr -n security.selinux -v "$CIL_CTX" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
+  elif ! grep -q "redrix_otad sysfs_thermal_202604" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"; then
+    printf "\n(allow redrix_otad sysfs_202604 (dir (search)))\n(allow redrix_otad sysfs_thermal_202604 (dir (search read open getattr)))\n(allow redrix_otad sysfs_thermal_202604 (lnk_file (read getattr)))\n(allow redrix_otad sysfs_thermal_202604 (file (read open getattr)))\n" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
+    setfattr -n security.selinux -v "$CIL_CTX" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
   fi
   if ! grep -q "(type redrix_audio_data_file)" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"; then
     printf "\n" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"

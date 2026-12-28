@@ -25,3 +25,7 @@
 (allow redrix_otad init_202604 (unix_stream_socket (connectto)))
 (allow redrix_otad powerctl_prop_202604 (property_service (set)))
 (allow redrix_otad powerctl_prop_202604 (file (read getattr map open)))
+(allow redrix_otad sysfs_202604 (dir (search)))
+(allow redrix_otad sysfs_thermal_202604 (dir (search read open getattr)))
+(allow redrix_otad sysfs_thermal_202604 (lnk_file (read getattr)))
+(allow redrix_otad sysfs_thermal_202604 (file (read open getattr)))

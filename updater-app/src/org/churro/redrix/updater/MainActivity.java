@@ -92,6 +92,7 @@ public class MainActivity extends Activity {
     private String currentTouchpadForce = "light";
     private Button btnColorSrgb, btnColorVivid, btnColorWarm, btnColorCinema;
     private String currentDisplayColor = "srgb";
+    private int lastCpuTempC = -1;
 
     private LinearLayout updateDetailBox;
     private Button btnToggleUpdate;
@@ -524,7 +525,7 @@ public class MainActivity extends Activity {
         // Card 2A: CPU Power Mode
         LinearLayout cPower = makeCard(bentoParent, "调度模式");
         if (wide) {
-            LinearLayout.LayoutParams clp2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            LinearLayout.LayoutParams clp2 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
             clp2.bottomMargin = dp(12);
             clp2.rightMargin = dp(6);
             cPower.setLayoutParams(clp2);
@@ -548,7 +549,7 @@ public class MainActivity extends Activity {
         // Card 2B: B&O Speaker Sound Profile
         LinearLayout cAudio = makeCard(bentoParent, "扬声器音效");
         if (wide) {
-            LinearLayout.LayoutParams clp3 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.35f);
+            LinearLayout.LayoutParams clp3 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.35f);
             clp3.bottomMargin = dp(12);
             clp3.leftMargin = dp(6);
             cAudio.setLayoutParams(clp3);
@@ -582,9 +583,9 @@ public class MainActivity extends Activity {
         }
 
         // Card 2C: Haptic Touchpad Force Preset
-        LinearLayout cTouchpad = makeCard(bentoParent2, "压感触控板力度（重启生效）");
+        LinearLayout cTouchpad = makeCard(bentoParent2, "触控板力度（重启生效）");
         if (wide) {
-            LinearLayout.LayoutParams clp4 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            LinearLayout.LayoutParams clp4 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
             clp4.bottomMargin = dp(12);
             clp4.rightMargin = dp(6);
             cTouchpad.setLayoutParams(clp4);
@@ -608,7 +609,7 @@ public class MainActivity extends Activity {
         // Card 2D: BOE0A76 Hardware CTM Display Color Preset
         LinearLayout cColor = makeCard(bentoParent2, "屏幕色彩");
         if (wide) {
-            LinearLayout.LayoutParams clp5 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.35f);
+            LinearLayout.LayoutParams clp5 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.35f);
             clp5.bottomMargin = dp(12);
             clp5.leftMargin = dp(6);
             cColor.setLayoutParams(clp5);
@@ -621,10 +622,10 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         cColor.addView(colorRow);
 
-        btnColorSrgb = makeColorButton(colorRow, "原彩 sRGB", "srgb", false);
-        btnColorVivid = makeColorButton(colorRow, "通透鲜艳", "vivid", true);
-        btnColorWarm = makeColorButton(colorRow, "暖白 D65", "warm", true);
-        btnColorCinema = makeColorButton(colorRow, "影院浓郁", "cinema", true);
+        btnColorSrgb = makeColorButton(colorRow, "原彩", "srgb", false);
+        btnColorVivid = makeColorButton(colorRow, "通透", "vivid", true);
+        btnColorWarm = makeColorButton(colorRow, "暖白", "warm", true);
+        btnColorCinema = makeColorButton(colorRow, "影院", "cinema", true);
 
         currentDisplayColor = getSystemProp("persist.redrix.display.color",
                 prefs.getString(KEY_DISPLAY_COLOR, "srgb"));
@@ -943,7 +944,9 @@ public class MainActivity extends Activity {
                 }
             }
             tvTileDispVal.setText(String.format(Locale.US, "%.0f Hz", hz));
-            tvTileDispSub.setText(thermal);
+            tvTileDispSub.setText(lastCpuTempC > 0
+                    ? String.format(Locale.US, "%d°C · %s", lastCpuTempC, thermal)
+                    : thermal);
 
             String memStr = "";
             ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
@@ -986,6 +989,11 @@ public class MainActivity extends Activity {
     }
 
     private void applyStatusJson(JSONObject d) {
+        int cpuTemp = d.optInt("cpu_temp_c", -1);
+        if (cpuTemp > 0) {
+            lastCpuTempC = cpuTemp;
+            refreshHardwareDashboard();
+        }
         tvFingerprint.setText("系统版本：" + d.optString("fingerprint", "-"));
         JSONObject lr = d.optJSONObject("last_result");
         if (lr != null && lr.optBoolean("present", false)) {
