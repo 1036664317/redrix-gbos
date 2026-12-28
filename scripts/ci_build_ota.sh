@@ -265,6 +265,7 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
   cp "$OUT_DIR/RedrixConvertibleOverlay.apk" "$WORK/sysext_root/overlay/RedrixConvertibleOverlay.apk"
   chmod 0644 "$WORK/sysext_root/overlay/RedrixConvertibleOverlay.apk"
   setfattr -n security.selinux -v "u:object_r:vendor_overlay_file:s0" "$WORK/sysext_root/overlay/RedrixConvertibleOverlay.apk"
+  touch "$WORK/sysext_root/overlay" "$WORK/sysext_root/overlay/RedrixConvertibleOverlay.apk"
   rm -f "$WORK/sysext_root/overlay/RedrixStatusBarOverlay.apk"
 
   cp "$ROOT_DIR/overlay/android.hardware.sensor.redrix.xml" "$WORK/sysext_root/etc/permissions/android.hardware.sensor.redrix.xml"

@@ -2,4 +2,9 @@
 <resources>
   <bool name="config_supportAutoRotation">true</bool>
   <bool name="config_automatic_brightness_available">true</bool>
+  <integer-array name="config_autoKeyboardBacklightBrightnessValues">
+    <item>204</item>
+    <item>255</item>
+    <item>0</item>
+  </integer-array>
 </resources>
