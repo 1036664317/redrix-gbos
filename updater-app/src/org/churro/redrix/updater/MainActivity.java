@@ -5,19 +5,24 @@ import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.text.InputType;
 import android.util.TypedValue;
+import android.view.Display;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -64,6 +69,7 @@ public class MainActivity extends Activity {
     private volatile boolean daemonWaking = false;
     private String lastInstalledBuild = "";
 
+    private TextView tvHwBattery, tvHwSystem;
     private TextView tvDaemonState, tvFingerprint, tvLastResult, tvProgressMsg;
     private ProgressBar progressBar;
 
@@ -79,6 +85,7 @@ public class MainActivity extends Activity {
     private final Runnable pollTask = new Runnable() {
         @Override
         public void run() {
+            refreshHardwareDashboard();
             refreshDaemonStatus();
             ui.postDelayed(this, 1800);
         }
@@ -89,6 +96,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         buildUi();
+        refreshHardwareDashboard();
         refreshDaemonStatus();
     }
 
@@ -295,6 +303,39 @@ public class MainActivity extends Activity {
         sub.setLayoutParams(slp);
         root.addView(sub);
 
+        // Card 0: Redrix Live Hardware Dashboard (zero background daemon; refreshes only while open)
+        LinearLayout cHw = makeCard(root, "Redrix 硬件仪表盘（仅前台刷新）");
+        tvHwBattery = makeInfoText(cHw, "电池状态：正在读取...", 0xFF38BDF8);
+        tvHwSystem = makeInfoText(cHw, "运行状态：正在读取...", 0xFFCBD5E1);
+
+        LinearLayout hwBtns = new LinearLayout(this);
+        hwBtns.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams hblp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hblp.topMargin = dp(8);
+        hwBtns.setLayoutParams(hblp);
+
+        Button btnBatSettings = makeButton("电池 / 80%充电", 0xFF334155, 0xFFF8FAFC);
+        btnBatSettings.setOnClickListener(v -> openSettingsAction(Intent.ACTION_POWER_USAGE_SUMMARY));
+        hwBtns.addView(btnBatSettings);
+
+        Button btnSaverSettings = makeButton("省电模式", 0xFF334155, 0xFFF8FAFC);
+        LinearLayout.LayoutParams bslp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        bslp.leftMargin = dp(8);
+        btnSaverSettings.setLayoutParams(bslp);
+        btnSaverSettings.setOnClickListener(v -> openSettingsAction(Settings.ACTION_BATTERY_SAVER_SETTINGS));
+        hwBtns.addView(btnSaverSettings);
+
+        Button btnDispSettings = makeButton("显示与亮度", 0xFF334155, 0xFFF8FAFC);
+        LinearLayout.LayoutParams bdlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        bdlp.leftMargin = dp(8);
+        btnDispSettings.setLayoutParams(bdlp);
+        btnDispSettings.setOnClickListener(v -> openSettingsAction(Settings.ACTION_DISPLAY_SETTINGS));
+        hwBtns.addView(btnDispSettings);
+        cHw.addView(hwBtns);
+
         // Card 1: Current status
         LinearLayout cStatus = makeCard(root, "本机按需 OTA 引擎状态");
         tvDaemonState = makeInfoText(cStatus, "状态：正在按需唤醒本地 OTA 引擎...", 0xFF38BDF8);
@@ -377,6 +418,89 @@ public class MainActivity extends Activity {
         cLocal.addView(localBtns);
 
         setContentView(sv);
+    }
+
+    private void openSettingsAction(String action) {
+        try {
+            startActivity(new Intent(action));
+        } catch (Throwable t) {
+            try {
+                startActivity(new Intent(Settings.ACTION_SETTINGS));
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private void refreshHardwareDashboard() {
+        try {
+            Intent bat = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            BatteryManager bm = (BatteryManager) getSystemService(Context.BATTERY_SERVICE);
+            int level = -1, scale = 100, voltageMv = 0, status = BatteryManager.BATTERY_STATUS_UNKNOWN;
+            if (bat != null) {
+                level = bat.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                scale = bat.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                voltageMv = bat.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
+                status = bat.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN);
+            }
+            int pct = (level >= 0 && scale > 0) ? (level * 100 / scale) : -1;
+            String stLabel;
+            int stColor = 0xFF38BDF8;
+            if (status == BatteryManager.BATTERY_STATUS_CHARGING) {
+                stLabel = "充电中";
+                stColor = 0xFF4ADE80;
+            } else if (status == BatteryManager.BATTERY_STATUS_FULL) {
+                stLabel = "已充满";
+                stColor = 0xFF4ADE80;
+            } else if (status == BatteryManager.BATTERY_STATUS_NOT_CHARGING) {
+                stLabel = "已暂停充电（80%保护）";
+                stColor = 0xFFFACC15;
+            } else {
+                stLabel = "放电中";
+            }
+
+            StringBuilder batSb = new StringBuilder();
+            batSb.append("电池：").append(pct >= 0 ? (pct + "%") : "-").append("（").append(stLabel).append("）");
+            if (bm != null) {
+                int curRaw = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+                if (curRaw != Integer.MIN_VALUE && curRaw != 0 && voltageMv > 0) {
+                    double amps = Math.abs(curRaw) > 20000
+                            ? (Math.abs((double) curRaw) / 1_000_000.0)
+                            : (Math.abs((double) curRaw) / 1_000.0);
+                    double watts = amps * (voltageMv / 1000.0);
+                    batSb.append(String.format(Locale.US, " · %.1f W", watts));
+                }
+                if (voltageMv > 0) {
+                    batSb.append(String.format(Locale.US, " · %.2f V", voltageMv / 1000.0));
+                }
+                int counterUah = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
+                if (counterUah > 0) {
+                    batSb.append(String.format(Locale.US, " · 余量 %d mAh", counterUah / 1000));
+                }
+            }
+            tvHwBattery.setText(batSb.toString());
+            tvHwBattery.setTextColor(stColor);
+
+            float hz = 60.0f;
+            Display disp = getDisplay();
+            if (disp != null) {
+                hz = disp.getRefreshRate();
+            }
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            boolean saver = pm != null && pm.isPowerSaveMode();
+            String thermal = "正常";
+            if (pm != null) {
+                int th = pm.getCurrentThermalStatus();
+                if (th >= PowerManager.THERMAL_STATUS_SEVERE) {
+                    thermal = "偏热";
+                } else if (th >= PowerManager.THERMAL_STATUS_MODERATE) {
+                    thermal = "温热";
+                } else if (th >= PowerManager.THERMAL_STATUS_LIGHT) {
+                    thermal = "微温";
+                }
+            }
+            String modeStr = saver ? "省电模式（8核E核）" : "自适应省电平衡";
+            tvHwSystem.setText(String.format(Locale.US,
+                    "屏幕：%.0f Hz · 调度：%s · 温控：%s", hz, modeStr, thermal));
+        } catch (Throwable ignored) {}
     }
 
     private void refreshDaemonStatus() {
