@@ -24,10 +24,11 @@
             "Values": [
                 "60",
                 "50",
+                "45",
                 "20",
                 "0"
             ],
-            "DefaultIndex": 3,
+            "DefaultIndex": 4,
             "ResetOnInit": true
         },
         {
@@ -48,7 +49,7 @@
                 "0-11",
                 "4-11"
             ],
-            "DefaultIndex": 0,
+            "DefaultIndex": 1,
             "ResetOnInit": true
         },
         {
@@ -497,38 +498,140 @@
         {
             "PowerHint": "LAUNCH",
             "Node": "TopAppUclamp",
-            "Duration": 1200,
-            "Value": "60"
+            "Duration": 800,
+            "Value": "45"
         },
         {
             "PowerHint": "LAUNCH",
             "Node": "Cpu0Epp",
-            "Duration": 1200,
+            "Duration": 800,
             "Value": "balance_performance"
         },
         {
             "PowerHint": "LAUNCH",
             "Node": "Cpu1Epp",
-            "Duration": 1200,
+            "Duration": 800,
             "Value": "balance_performance"
         },
         {
             "PowerHint": "LAUNCH",
             "Node": "Cpu2Epp",
-            "Duration": 1200,
+            "Duration": 800,
             "Value": "balance_performance"
         },
         {
             "PowerHint": "LAUNCH",
             "Node": "Cpu3Epp",
-            "Duration": 1200,
+            "Duration": 800,
             "Value": "balance_performance"
         },
         {
             "PowerHint": "LAUNCH",
             "Node": "SocSlider",
-            "Duration": 1200,
+            "Duration": 800,
             "Value": "balanced 1"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "SocSlider",
+            "Duration": 0,
+            "Value": "low-power"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "TopAppUclamp",
+            "Duration": 0,
+            "Value": "0"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "TopAppCpuset",
+            "Duration": 0,
+            "Value": "4-11"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "FGCpuset",
+            "Duration": 0,
+            "Value": "4-11"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "FGWinCpuset",
+            "Duration": 0,
+            "Value": "4-11"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "Cpu0Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "Cpu1Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "Cpu2Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "Cpu3Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "Cpu4Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "Cpu5Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "Cpu6Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "Cpu7Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "Cpu8Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "Cpu9Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "Cpu10Epp",
+            "Duration": 0,
+            "Value": "power"
+        },
+        {
+            "PowerHint": "DISPLAY_INACTIVE",
+            "Node": "Cpu11Epp",
+            "Duration": 0,
+            "Value": "power"
         },
         {
             "PowerHint": "GAME",

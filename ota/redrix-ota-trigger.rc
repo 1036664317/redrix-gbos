@@ -66,72 +66,36 @@ on property:persist.redrix.touchpad.force=firm
     restorecon /data/vendor/input/Vendor_04f3_Product_323b.idc
 
 # 3-mode CPU power profile switcher (runs under u:r:init:s0 so it can read redrix_ota_ctrl_prop)
-# Also enforces hardware scaling_max_freq caps which PowerHAL never overwrites on touch/launch.
+# Hardware scaling_max_freq caps are enforced by redrix_profile_apply (immune to PowerHAL resets).
 on property:persist.redrix.power.mode=powersave
     setprop vendor.powerhal.socslider "low-power"
     write /dev/cpuctl/top-app/cpu.uclamp.min 0
     write /dev/cpuset/top-app/cpus 4-11
-    write /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu1/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu2/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu3/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu4/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu5/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu6/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu7/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu8/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu9/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu10/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu11/cpufreq/energy_performance_preference power
-    start redrix_color_apply
+    start redrix_profile_apply
 
 on property:persist.redrix.power.mode=balanced
     setprop vendor.powerhal.socslider "balanced 5"
     write /dev/cpuctl/top-app/cpu.uclamp.min 0
     write /dev/cpuset/top-app/cpus 0-11
-    write /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference balance_power
-    write /sys/devices/system/cpu/cpu1/cpufreq/energy_performance_preference balance_power
-    write /sys/devices/system/cpu/cpu2/cpufreq/energy_performance_preference balance_power
-    write /sys/devices/system/cpu/cpu3/cpufreq/energy_performance_preference balance_power
-    write /sys/devices/system/cpu/cpu4/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu5/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu6/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu7/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu8/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu9/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu10/cpufreq/energy_performance_preference power
-    write /sys/devices/system/cpu/cpu11/cpufreq/energy_performance_preference power
-    start redrix_color_apply
+    start redrix_profile_apply
 
 on property:persist.redrix.power.mode=performance
     setprop vendor.powerhal.socslider "performance"
     write /dev/cpuctl/top-app/cpu.uclamp.min 40
     write /dev/cpuset/top-app/cpus 0-11
-    write /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference balance_performance
-    write /sys/devices/system/cpu/cpu1/cpufreq/energy_performance_preference balance_performance
-    write /sys/devices/system/cpu/cpu2/cpufreq/energy_performance_preference balance_performance
-    write /sys/devices/system/cpu/cpu3/cpufreq/energy_performance_preference balance_performance
-    write /sys/devices/system/cpu/cpu4/cpufreq/energy_performance_preference balance_power
-    write /sys/devices/system/cpu/cpu5/cpufreq/energy_performance_preference balance_power
-    write /sys/devices/system/cpu/cpu6/cpufreq/energy_performance_preference balance_power
-    write /sys/devices/system/cpu/cpu7/cpufreq/energy_performance_preference balance_power
-    write /sys/devices/system/cpu/cpu8/cpufreq/energy_performance_preference balance_power
-    write /sys/devices/system/cpu/cpu9/cpufreq/energy_performance_preference balance_power
-    write /sys/devices/system/cpu/cpu10/cpufreq/energy_performance_preference balance_power
-    write /sys/devices/system/cpu/cpu11/cpufreq/energy_performance_preference balance_power
-    start redrix_color_apply
+    start redrix_profile_apply
 
-# On-demand hardware CTM display color preset applier (BOE0A76)
-service redrix_color_apply /system_ext/bin/redrix_color_apply.sh
+# On-demand hardware display CTM & CPU frequency cap applier (redrix)
+service redrix_profile_apply /system_ext/bin/redrix_profile_apply.sh
     class main
     user root
     group system
-    seclabel u:r:redrix_color_apply:s0
+    seclabel u:r:redrix_profile_apply:s0
     oneshot
     disabled
 
 on property:sys.boot_completed=1
-    start redrix_color_apply
+    start redrix_profile_apply
 
 on property:persist.redrix.display.color=*
-    start redrix_color_apply
+    start redrix_profile_apply

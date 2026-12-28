@@ -1,6 +1,7 @@
 #!/system/bin/sh
-# On-demand hardware CTM color preset applier for HP Elite Dragonfly Chromebook (BOE0A76)
-# Runs via SurfaceFlinger 1015 (Intel i915 hardware CTM, zero GPU overhead) and exits immediately.
+# On-demand hardware profile applier for HP Elite Dragonfly Chromebook (redrix)
+# 1. Applies BOE0A76 hardware CTM display color preset via SurfaceFlinger 1015
+# 2. Enforces persistent Intel i5-1245U CPU frequency caps (immune to PowerHAL resets)
 
 MODE="$(/system/bin/getprop persist.redrix.display.color)"
 
@@ -35,7 +36,6 @@ case "$MODE" in
     ;;
 esac
 
-# Enforce persistent hardware CPU frequency caps (immune to PowerHAL touch/launch resets)
 PMODE="$(/system/bin/getprop persist.redrix.power.mode)"
 case "$PMODE" in
   powersave)
@@ -58,4 +58,3 @@ done
 for c in 4 5 6 7 8 9 10 11; do
   echo "$E_MAX" > "/sys/devices/system/cpu/cpu${c}/cpufreq/scaling_max_freq" 2>/dev/null || true
 done
-

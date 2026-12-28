@@ -294,11 +294,12 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
   chmod 0644 "$WORK/sysext_root/etc/init/redrix-kernel-tuning.rc"
   setfattr -n security.selinux -v "u:object_r:system_file:s0" "$WORK/sysext_root/etc/init/redrix-kernel-tuning.rc"
 
-  # Install oneshot BOE0A76 hardware CTM display color preset applier
+  # Install oneshot hardware display CTM and CPU frequency cap applier (purge old name)
   mkdir -p "$WORK/sysext_root/bin"
-  cp "$ROOT_DIR/power/redrix_color_apply.sh" "$WORK/sysext_root/bin/redrix_color_apply.sh"
-  chmod 0755 "$WORK/sysext_root/bin/redrix_color_apply.sh"
-  setfattr -n security.selinux -v "u:object_r:redrix_color_apply_exec:s0" "$WORK/sysext_root/bin/redrix_color_apply.sh"
+  rm -f "$WORK/sysext_root/bin/redrix_color_apply.sh"
+  cp "$ROOT_DIR/power/redrix_profile_apply.sh" "$WORK/sysext_root/bin/redrix_profile_apply.sh"
+  chmod 0755 "$WORK/sysext_root/bin/redrix_profile_apply.sh"
+  setfattr -n security.selinux -v "u:object_r:redrix_profile_apply_exec:s0" "$WORK/sysext_root/bin/redrix_profile_apply.sh"
 
   # Extend AudioFlinger standby timeout from 3s to 10min (600000ms) to eliminate 3s/6s pop,
   # and enable Google's 16GB RAM ART compiler inlining tuning (redrix has 16GB RAM).
@@ -337,9 +338,9 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
       >> "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
     setfattr -n security.selinux -v "$SPROP_CTX" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
   fi
-  if ! grep -q "redrix_color_apply_exec" "$WORK/sysext_root/etc/selinux/system_ext_file_contexts"; then
+  if ! grep -q "redrix_profile_apply_exec" "$WORK/sysext_root/etc/selinux/system_ext_file_contexts"; then
     SFC_CTX="$(getfattr -n security.selinux --only-values "$WORK/sysext_root/etc/selinux/system_ext_file_contexts")"
-    printf "\n/system_ext/bin/redrix_color_apply\\.sh u:object_r:redrix_color_apply_exec:s0\n" \
+    printf "\n/system_ext/bin/redrix_profile_apply\\.sh u:object_r:redrix_profile_apply_exec:s0\n" \
       >> "$WORK/sysext_root/etc/selinux/system_ext_file_contexts"
     setfattr -n security.selinux -v "$SFC_CTX" "$WORK/sysext_root/etc/selinux/system_ext_file_contexts"
   fi
@@ -355,14 +356,10 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
     cat "$ROOT_DIR/ota/sepolicy_redrix_updater_app.cil" >> "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
     setfattr -n security.selinux -v "$SCIL_CTX" "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
   fi
-  if ! grep -q "(type redrix_color_apply)" "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"; then
+  if ! grep -q "(type redrix_profile_apply)" "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"; then
     SCIL_CTX="$(getfattr -n security.selinux --only-values "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil")"
     printf "\n" >> "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
-    cat "$ROOT_DIR/power/sepolicy_redrix_color.cil" >> "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
-    setfattr -n security.selinux -v "$SCIL_CTX" "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
-  elif ! grep -q "redrix_color_apply sysfs_devices_system_cpu" "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"; then
-    SCIL_CTX="$(getfattr -n security.selinux --only-values "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil")"
-    printf "\n(dontaudit init redrix_color_apply (process (noatsecure)))\n(allow init redrix_color_apply (process (siginh rlimitinh)))\n(allow redrix_color_apply sysfs_devices_system_cpu (file (read write open getattr)))\n" >> "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
+    cat "$ROOT_DIR/power/sepolicy_redrix_profile.cil" >> "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
     setfattr -n security.selinux -v "$SCIL_CTX" "$WORK/sysext_root/etc/selinux/system_ext_sepolicy.cil"
   fi
 
