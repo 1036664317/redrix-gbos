@@ -305,7 +305,10 @@ EORC
     setfattr -n security.selinux -v "$SSEC_CTX" "$WORK/sysext_root/etc/init/zz-churro-security.rc"
   fi
 
-  "$MKFS_EROFS" -zlz4hc,12 -C262144 -T0 "${MKFS_WORKERS[@]}" \
+  # Omit -T0 on system_ext_a so updated APKs (RedrixUpdater.apk) get a fresh mtime
+  # and Android PackageManagerService re-scans AndroidManifest.xml + Adaptive Icon cache
+  # (untouched files preserve their original 1970-01-01 mtime via fsck.erofs --preserve).
+  "$MKFS_EROFS" -zlz4hc,12 -C262144 "${MKFS_WORKERS[@]}" \
     -U cc7b99ca-15c5-5cf1-86af-97bcfc7de0c1 \
     --mount-point=/system_ext \
     "$WORK/sysext_out.img" "$WORK/sysext_root"

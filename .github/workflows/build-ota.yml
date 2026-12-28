@@ -68,6 +68,12 @@ jobs:
           restore-keys: |
             trampoline-linux-6.6.68-
 
+      - name: Cache RedrixUpdater signing keystore (keeps APK signature stable across OTAs)
+        uses: actions/cache@v4
+        with:
+          path: updater-app/redrix_updater_debug.jks
+          key: redrix-updater-keystore-v1
+
       - name: Locate Android NDK r28c (or install into cache)
         id: ndk
         run: |
