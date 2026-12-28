@@ -152,12 +152,17 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   chmod 0644 "$WORK/vendor_root/etc/vintf/manifest/com.android.desktop.power.charge_control.xml"
   setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/vintf/manifest/com.android.desktop.power.charge_control.xml"
 
-  # Install HP Elite Dragonfly (redrix) B&O 3-band DRC + 8-band EQ dsp.ini, volume curve, and pop-free mixer_paths
+  # Install HP Elite Dragonfly (redrix) B&O 3-band DRC + 4 selectable 8-band EQ presets, volume curve, and pop-free mixer_paths
   for _adir in "$WORK/vendor_root/etc/audio/sofrt5682" "$WORK/vendor_root/etc/audio/sofrt5682_hdmi"; do
     if [[ -d "$_adir" ]]; then
-      cp "$ROOT_DIR/audio/dsp.ini" "$_adir/dsp.ini"
-      chmod 0644 "$_adir/dsp.ini"
-      setfattr -n security.selinux -v "$RC_CTX" "$_adir/dsp.ini"
+      for _preset in balanced stock vocal cinema; do
+        cp "$ROOT_DIR/audio/dsp_${_preset}.ini" "$_adir/dsp_${_preset}.ini"
+        chmod 0644 "$_adir/dsp_${_preset}.ini"
+        setfattr -n security.selinux -v "$RC_CTX" "$_adir/dsp_${_preset}.ini"
+      done
+      rm -f "$_adir/dsp.ini"
+      ln -s /data/vendor/audio/dsp.ini "$_adir/dsp.ini"
+      setfattr -h -n security.selinux -v "$RC_CTX" "$_adir/dsp.ini"
       cp "$ROOT_DIR/audio/volume_curves.xml" "$_adir/volume_curves.xml"
       chmod 0644 "$_adir/volume_curves.xml"
       setfattr -n security.selinux -v "$RC_CTX" "$_adir/volume_curves.xml"
@@ -272,9 +277,13 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
     setfattr -n security.selinux -v "$BP_CTX" "$SYSEXT_PROP"
   fi
 
-  if ! grep -q "redrix.ota.active" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"; then
+  if ! grep -q "persist.redrix.audio.preset" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"; then
     SPROP_CTX="$(getfattr -n security.selinux --only-values "$WORK/sysext_root/etc/selinux/system_ext_property_contexts")"
-    printf "\n# Redrix on-demand OTA trigger\nredrix.ota.active u:object_r:redrix_ota_ctrl_prop:s0 exact string\n" \
+    if ! grep -q "redrix.ota.active" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"; then
+      printf "\n# Redrix on-demand OTA trigger\nredrix.ota.active u:object_r:redrix_ota_ctrl_prop:s0 exact string\n" \
+        >> "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
+    fi
+    printf "persist.redrix.audio.preset u:object_r:redrix_ota_ctrl_prop:s0 exact string\n" \
       >> "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
     setfattr -n security.selinux -v "$SPROP_CTX" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
   fi

@@ -1,4 +1,40 @@
-# On-demand trigger for vendor.redrix.otad (zero background process when Updater App is closed)
+# On-demand trigger for vendor.redrix.otad (zero background process when Control Center is closed)
 on property:redrix.ota.active=1
     setprop redrix.ota.active 0
     start vendor.redrix.otad
+
+# B&O quad-speaker DSP preset switcher (zero background daemon; symlinked from /vendor/etc/audio/sofrt5682/dsp.ini)
+on post-fs-data
+    mkdir /data/vendor/audio 0775 audioserver audio
+    copy /vendor/etc/audio/sofrt5682/dsp_balanced.ini /data/vendor/audio/dsp.ini
+    chmod 0644 /data/vendor/audio/dsp.ini
+    chown audioserver audio /data/vendor/audio/dsp.ini
+    restorecon /data/vendor/audio/dsp.ini
+
+on property:persist.redrix.audio.preset=balanced
+    copy /vendor/etc/audio/sofrt5682/dsp_balanced.ini /data/vendor/audio/dsp.ini
+    chmod 0644 /data/vendor/audio/dsp.ini
+    chown audioserver audio /data/vendor/audio/dsp.ini
+    restorecon /data/vendor/audio/dsp.ini
+    restart audioserver
+
+on property:persist.redrix.audio.preset=stock
+    copy /vendor/etc/audio/sofrt5682/dsp_stock.ini /data/vendor/audio/dsp.ini
+    chmod 0644 /data/vendor/audio/dsp.ini
+    chown audioserver audio /data/vendor/audio/dsp.ini
+    restorecon /data/vendor/audio/dsp.ini
+    restart audioserver
+
+on property:persist.redrix.audio.preset=vocal
+    copy /vendor/etc/audio/sofrt5682/dsp_vocal.ini /data/vendor/audio/dsp.ini
+    chmod 0644 /data/vendor/audio/dsp.ini
+    chown audioserver audio /data/vendor/audio/dsp.ini
+    restorecon /data/vendor/audio/dsp.ini
+    restart audioserver
+
+on property:persist.redrix.audio.preset=cinema
+    copy /vendor/etc/audio/sofrt5682/dsp_cinema.ini /data/vendor/audio/dsp.ini
+    chmod 0644 /data/vendor/audio/dsp.ini
+    chown audioserver audio /data/vendor/audio/dsp.ini
+    restorecon /data/vendor/audio/dsp.ini
+    restart audioserver

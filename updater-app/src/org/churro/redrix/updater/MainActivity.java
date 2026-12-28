@@ -1,6 +1,7 @@
 package org.churro.redrix.updater;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.Context;
@@ -58,6 +59,8 @@ public class MainActivity extends Activity {
     private static final String PREFS = "redrix_ota_prefs";
     private static final String KEY_REPO = "github_repo";
     private static final String KEY_MIRROR = "github_mirror";
+    private static final String KEY_AUDIO_PRESET = "audio_preset";
+    private static final String DEFAULT_REPO = "1036664317/redrix-gbos";
     private static final int REQ_PICK_GOTA = 1001;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -69,7 +72,17 @@ public class MainActivity extends Activity {
     private volatile boolean daemonWaking = false;
     private String lastInstalledBuild = "";
 
-    private TextView tvHwBattery, tvHwSystem;
+    private TextView tvTilePowerVal, tvTilePowerSub;
+    private TextView tvTileBatVal, tvTileBatSub;
+    private TextView tvTileDispVal, tvTileDispSub;
+    private TextView tvHwMemMode;
+    private TextView tvAudioStatus;
+    private Button btnAudioBalanced, btnAudioStock, btnAudioVocal, btnAudioCinema;
+    private String currentAudioPreset = "balanced";
+
+    private LinearLayout updateDetailBox;
+    private Button btnToggleUpdate;
+    private TextView tvUpdateSummary;
     private TextView tvDaemonState, tvFingerprint, tvLastResult, tvProgressMsg;
     private ProgressBar progressBar;
 
@@ -128,17 +141,30 @@ public class MainActivity extends Activity {
         pollBg.shutdown();
     }
 
-    private void triggerInitStartDaemon() {
-        // Trigger init: on property:redrix.ota.active=1 -> start vendor.redrix.otad
+    private String getSystemProp(String key, String defVal) {
         try {
             Class<?> sp = Class.forName("android.os.SystemProperties");
-            sp.getMethod("set", String.class, String.class).invoke(null, "redrix.ota.active", "1");
+            String v = (String) sp.getMethod("get", String.class, String.class).invoke(null, key, defVal);
+            if (v != null && !v.isEmpty()) return v;
+        } catch (Throwable ignored) {}
+        return defVal;
+    }
+
+    private void setSystemProp(String key, String val) {
+        try {
+            Class<?> sp = Class.forName("android.os.SystemProperties");
+            sp.getMethod("set", String.class, String.class).invoke(null, key, val);
             return;
         } catch (Throwable ignored) {}
         try {
-            Process p = new ProcessBuilder("/system/bin/setprop", "redrix.ota.active", "1").start();
+            Process p = new ProcessBuilder("/system/bin/setprop", key, val).start();
             p.waitFor();
         } catch (Throwable ignored) {}
+    }
+
+    private void triggerInitStartDaemon() {
+        // Trigger init: on property:redrix.ota.active=1 -> start vendor.redrix.otad
+        setSystemProp("redrix.ota.active", "1");
     }
 
     private boolean ensureDaemonReadySync() {
@@ -267,6 +293,64 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    private LinearLayout makeMetricTile(LinearLayout row, String label, boolean addLeftMargin) {
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setBackground(roundBg(0xFF0F172A, 0xFF334155, 12));
+        tile.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        if (addLeftMargin) lp.leftMargin = dp(10);
+        tile.setLayoutParams(lp);
+
+        TextView tvLbl = new TextView(this);
+        tvLbl.setText(label);
+        tvLbl.setTextColor(0xFF94A3B8);
+        tvLbl.setTextSize(12);
+        tile.addView(tvLbl);
+
+        row.addView(tile);
+        return tile;
+    }
+
+    private TextView addMetricBigValue(LinearLayout tile, String initVal, int color) {
+        TextView tv = new TextView(this);
+        tv.setText(initVal);
+        tv.setTextColor(color);
+        tv.setTextSize(22);
+        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(4);
+        tv.setLayoutParams(lp);
+        tile.addView(tv);
+        return tv;
+    }
+
+    private TextView addMetricSubValue(LinearLayout tile, String initSub) {
+        TextView tv = new TextView(this);
+        tv.setText(initSub);
+        tv.setTextColor(0xFFCBD5E1);
+        tv.setTextSize(12);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(2);
+        tv.setLayoutParams(lp);
+        tile.addView(tv);
+        return tv;
+    }
+
+    private Button makePresetButton(LinearLayout row, String label, String key, boolean addLeftMargin) {
+        Button b = makeButton(label, 0xFF0F172A, 0xFFCBD5E1);
+        b.setTextSize(13.5f);
+        b.setPadding(dp(8), dp(10), dp(8), dp(10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        if (addLeftMargin) lp.leftMargin = dp(8);
+        b.setLayoutParams(lp);
+        b.setOnClickListener(v -> applyAudioPreset(key, label));
+        row.addView(b);
+        return b;
+    }
+
     private void buildUi() {
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(0xFF0F172A);
@@ -280,20 +364,20 @@ public class MainActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int maxW = Math.min(getResources().getDisplayMetrics().widthPixels - dp(40), dp(780));
+        int maxW = Math.min(getResources().getDisplayMetrics().widthPixels - dp(40), dp(820));
         root.setLayoutParams(new LinearLayout.LayoutParams(
                 Math.max(maxW, dp(320)), LinearLayout.LayoutParams.WRAP_CONTENT));
         outer.addView(root);
 
         TextView title = new TextView(this);
-        title.setText("Googlebook OS 系统更新");
+        title.setText("Redrix 控制中心");
         title.setTextColor(0xFFF8FAFC);
-        title.setTextSize(24);
+        title.setTextSize(26);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         root.addView(title);
 
         TextView sub = new TextView(this);
-        sub.setText("HP Elite Dragonfly Chromebook (redrix) · 0 后台常驻（按需唤醒 / 退出自动销毁）· 保留全部用户数据");
+        sub.setText("HP Elite Dragonfly Chromebook (redrix) · 0 后台常驻 · 硬件仪表盘与音频调校");
         sub.setTextColor(0xFF94A3B8);
         sub.setTextSize(13);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
@@ -303,16 +387,36 @@ public class MainActivity extends Activity {
         sub.setLayoutParams(slp);
         root.addView(sub);
 
-        // Card 0: Redrix Live Hardware Dashboard (zero background daemon; refreshes only while open)
-        LinearLayout cHw = makeCard(root, "Redrix 硬件仪表盘（仅前台刷新）");
-        tvHwBattery = makeInfoText(cHw, "电池状态：正在读取...", 0xFF38BDF8);
-        tvHwSystem = makeInfoText(cHw, "运行状态：正在读取...", 0xFFCBD5E1);
+        // Card 1: Hero Live Hardware Dashboard (zero background daemon; refreshes only while open)
+        LinearLayout cHw = makeCard(root, "实时硬件仪表盘");
+        LinearLayout metricRow = new LinearLayout(this);
+        metricRow.setOrientation(LinearLayout.HORIZONTAL);
+        metricRow.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        cHw.addView(metricRow);
+
+        LinearLayout tPower = makeMetricTile(metricRow, "实时功率", false);
+        tvTilePowerVal = addMetricBigValue(tPower, "- W", 0xFF38BDF8);
+        tvTilePowerSub = addMetricSubValue(tPower, "读取中...");
+
+        LinearLayout tBat = makeMetricTile(metricRow, "电池电量", true);
+        tvTileBatVal = addMetricBigValue(tBat, "-%", 0xFF4ADE80);
+        tvTileBatSub = addMetricSubValue(tBat, "- V · - mAh");
+
+        LinearLayout tDisp = makeMetricTile(metricRow, "屏幕与温控", true);
+        tvTileDispVal = addMetricBigValue(tDisp, "60 Hz", 0xFFF8FAFC);
+        tvTileDispSub = addMetricSubValue(tDisp, "温控正常");
+
+        tvHwMemMode = makeInfoText(cHw, "内存与调度：读取中...", 0xFFCBD5E1);
+        LinearLayout.LayoutParams mlp = (LinearLayout.LayoutParams) tvHwMemMode.getLayoutParams();
+        mlp.topMargin = dp(12);
+        tvHwMemMode.setLayoutParams(mlp);
 
         LinearLayout hwBtns = new LinearLayout(this);
         hwBtns.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams hblp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        hblp.topMargin = dp(8);
+        hblp.topMargin = dp(10);
         hwBtns.setLayoutParams(hblp);
 
         Button btnBatSettings = makeButton("电池 / 80%充电", 0xFF334155, 0xFFF8FAFC);
@@ -336,23 +440,29 @@ public class MainActivity extends Activity {
         hwBtns.addView(btnDispSettings);
         cHw.addView(hwBtns);
 
-        // Card 1: Current status
-        LinearLayout cStatus = makeCard(root, "本机按需 OTA 引擎状态");
-        tvDaemonState = makeInfoText(cStatus, "状态：正在按需唤醒本地 OTA 引擎...", 0xFF38BDF8);
-        tvFingerprint = makeInfoText(cStatus, "系统版本：-", 0xFFCBD5E1);
-        tvLastResult = makeInfoText(cStatus, "上次安装：-", 0xFFCBD5E1);
-        tvProgressMsg = makeInfoText(cStatus, "", 0xFF94A3B8);
+        // Card 2: B&O Quad-Speaker DSP Presets
+        LinearLayout cAudio = makeCard(root, "B&O 四扬声器音效预设");
+        LinearLayout audioRow = new LinearLayout(this);
+        audioRow.setOrientation(LinearLayout.HORIZONTAL);
+        audioRow.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        cAudio.addView(audioRow);
 
-        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progressBar.setMax(100);
-        progressBar.setProgress(0);
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(10));
-        plp.topMargin = dp(6);
-        progressBar.setLayoutParams(plp);
-        cStatus.addView(progressBar);
+        btnAudioBalanced = makePresetButton(audioRow, "均衡通透", "balanced", false);
+        btnAudioStock = makePresetButton(audioRow, "原厂 B&O", "stock", true);
+        btnAudioVocal = makePresetButton(audioRow, "人声清晰", "vocal", true);
+        btnAudioCinema = makePresetButton(audioRow, "电影澎湃", "cinema", true);
 
-        // Card 2: Staged OTA ready to install
+        tvAudioStatus = makeInfoText(cAudio, "当前预设：均衡通透（走底层 dras DSP · 重启自动记住）", 0xFF94A3B8);
+        LinearLayout.LayoutParams alp = (LinearLayout.LayoutParams) tvAudioStatus.getLayoutParams();
+        alp.topMargin = dp(10);
+        tvAudioStatus.setLayoutParams(alp);
+
+        currentAudioPreset = getSystemProp("persist.redrix.audio.preset",
+                prefs.getString(KEY_AUDIO_PRESET, "balanced"));
+        updateAudioPresetButtons();
+
+        // Card 3: Staged OTA ready to install (auto-visible only when an update is ready)
         cardStaged = makeCard(root, "待重启安装的更新包（已通过 SSD 回读校验）");
         cardStaged.setVisibility(View.GONE);
         tvStagedSummary = makeInfoText(cardStaged, "", 0xFF86EFAC);
@@ -380,44 +490,118 @@ public class MainActivity extends Activity {
         stagedBtns.addView(btnClear);
         cardStaged.addView(stagedBtns);
 
-        // Card 3: GitHub Releases Online Update
-        LinearLayout cGithub = makeCard(root, "在线检查更新（GitHub Releases）");
-        makeInfoText(cGithub, "GitHub 仓库（owner/repo）：", 0xFF94A3B8);
-        etRepo = makeInput(cGithub, "例如：yourname/redrix-gbos-ota", prefs.getString(KEY_REPO, ""));
-        makeInfoText(cGithub, "下载镜像前缀（可选，留空直连并自动走系统 VPN/代理）：", 0xFF94A3B8);
-        etMirror = makeInput(cGithub, "例如：https://ghfast.top/（留空直连）", prefs.getString(KEY_MIRROR, ""));
+        // Card 4: Compact Collapsible System Update Menu
+        LinearLayout cUpdate = makeCard(root, "系统更新");
+        LinearLayout updTopRow = new LinearLayout(this);
+        updTopRow.setOrientation(LinearLayout.HORIZONTAL);
+        updTopRow.setGravity(Gravity.CENTER_VERTICAL);
+        updTopRow.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        cUpdate.addView(updTopRow);
 
-        btnCheckGithub = makeButton("检查 GitHub 最新版本", 0xFF38BDF8, 0xFF0F172A);
-        btnCheckGithub.setOnClickListener(v -> checkGithubRelease());
-        cGithub.addView(btnCheckGithub);
+        tvUpdateSummary = new TextView(this);
+        tvUpdateSummary.setText("保留全部用户数据 · 支持无损增量 OTA");
+        tvUpdateSummary.setTextColor(0xFF94A3B8);
+        tvUpdateSummary.setTextSize(13);
+        tvUpdateSummary.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        updTopRow.addView(tvUpdateSummary);
 
-        tvReleaseInfo = makeInfoText(cGithub, "点击上方按钮检查 GitHub Actions 自动构建发布的最新版本。", 0xFF94A3B8);
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+        btnCheckGithub = makeButton("检查新版本", 0xFF38BDF8, 0xFF0F172A);
+        btnCheckGithub.setOnClickListener(v -> {
+            setUpdatePanelExpanded(true);
+            checkGithubRelease();
+        });
+        updTopRow.addView(btnCheckGithub);
+
+        btnToggleUpdate = makeButton("展开", 0xFF334155, 0xFFF8FAFC);
+        LinearLayout.LayoutParams tglp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tglp.leftMargin = dp(8);
+        btnToggleUpdate.setLayoutParams(tglp);
+        btnToggleUpdate.setOnClickListener(v -> setUpdatePanelExpanded(updateDetailBox.getVisibility() != View.VISIBLE));
+        updTopRow.addView(btnToggleUpdate);
+
+        // Collapsible update details (collapsed by default)
+        updateDetailBox = new LinearLayout(this);
+        updateDetailBox.setOrientation(LinearLayout.VERTICAL);
+        updateDetailBox.setVisibility(View.GONE);
+        LinearLayout.LayoutParams udlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rlp.topMargin = dp(12);
-        tvReleaseInfo.setLayoutParams(rlp);
+        udlp.topMargin = dp(12);
+        updateDetailBox.setLayoutParams(udlp);
+        cUpdate.addView(updateDetailBox);
 
+        tvReleaseInfo = makeInfoText(updateDetailBox, "点击「检查新版本」直连获取最新 Release（不走限流 API）。", 0xFF94A3B8);
         releaseAssetsBox = new LinearLayout(this);
         releaseAssetsBox.setOrientation(LinearLayout.VERTICAL);
-        cGithub.addView(releaseAssetsBox);
+        updateDetailBox.addView(releaseAssetsBox);
 
-        // Card 4: Manual Local .gota Update
-        LinearLayout cLocal = makeCard(root, "手动本地更新");
-        makeInfoText(cLocal, "如果你已手动下载 .gota 更新包到本机，可直接选择文件写入暂存区并无损更新。", 0xFF94A3B8);
+        tvDaemonState = makeInfoText(updateDetailBox, "引擎状态：按需唤醒中...", 0xFF94A3B8);
+        LinearLayout.LayoutParams dslp = (LinearLayout.LayoutParams) tvDaemonState.getLayoutParams();
+        dslp.topMargin = dp(10);
+        tvDaemonState.setLayoutParams(dslp);
+        tvFingerprint = makeInfoText(updateDetailBox, "系统版本：-", 0xFF64748B);
+        tvLastResult = makeInfoText(updateDetailBox, "上次安装：-", 0xFF64748B);
+        tvProgressMsg = makeInfoText(updateDetailBox, "", 0xFF94A3B8);
 
-        LinearLayout localBtns = new LinearLayout(this);
-        localBtns.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams lblp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lblp.topMargin = dp(8);
-        localBtns.setLayoutParams(lblp);
+        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progressBar.setMax(100);
+        progressBar.setProgress(0);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(8));
+        plp.topMargin = dp(4);
+        plp.bottomMargin = dp(10);
+        progressBar.setLayoutParams(plp);
+        updateDetailBox.addView(progressBar);
 
-        btnPickLocal = makeButton("选择本地 .gota 文件", 0xFF38BDF8, 0xFF0F172A);
+        makeInfoText(updateDetailBox, "更新源仓库（owner/repo）：", 0xFF94A3B8);
+        etRepo = makeInput(updateDetailBox, DEFAULT_REPO, prefs.getString(KEY_REPO, DEFAULT_REPO));
+        makeInfoText(updateDetailBox, "下载镜像前缀（可选，留空直连）：", 0xFF94A3B8);
+        etMirror = makeInput(updateDetailBox, "例如：https://ghfast.top/（留空直连）", prefs.getString(KEY_MIRROR, ""));
+
+        btnPickLocal = makeButton("选择本地 .gota 文件", 0xFF334155, 0xFFF8FAFC);
         btnPickLocal.setOnClickListener(v -> pickLocalGota());
-        localBtns.addView(btnPickLocal);
-        cLocal.addView(localBtns);
+        updateDetailBox.addView(btnPickLocal);
 
         setContentView(sv);
+    }
+
+    private void setUpdatePanelExpanded(boolean expand) {
+        updateDetailBox.setVisibility(expand ? View.VISIBLE : View.GONE);
+        btnToggleUpdate.setText(expand ? "收起" : "展开");
+    }
+
+    private String presetDisplayName(String key) {
+        if ("stock".equals(key)) return "原厂 B&O";
+        if ("vocal".equals(key)) return "人声清晰";
+        if ("cinema".equals(key)) return "电影澎湃";
+        return "均衡通透";
+    }
+
+    private void updateAudioPresetButtons() {
+        Button[] btns = {btnAudioBalanced, btnAudioStock, btnAudioVocal, btnAudioCinema};
+        String[] keys = {"balanced", "stock", "vocal", "cinema"};
+        for (int i = 0; i < btns.length; i++) {
+            boolean active = keys[i].equals(currentAudioPreset);
+            btns[i].setBackground(roundBg(active ? 0xFF38BDF8 : 0xFF0F172A, active ? 0 : 0xFF334155, 10));
+            btns[i].setTextColor(active ? 0xFF0F172A : 0xFFCBD5E1);
+        }
+        tvAudioStatus.setText("当前预设：" + presetDisplayName(currentAudioPreset) + "（底层 B&O DSP · 重启自动保留）");
+    }
+
+    private void applyAudioPreset(String key, String label) {
+        currentAudioPreset = key;
+        prefs.edit().putString(KEY_AUDIO_PRESET, key).apply();
+        updateAudioPresetButtons();
+        tvAudioStatus.setText("正在切换至「" + label + "」...");
+        bg.execute(() -> {
+            setSystemProp("persist.redrix.audio.preset", key);
+            ui.post(() -> {
+                tvAudioStatus.setText("当前预设：" + label + "（已切换并永久保存）");
+                toast("已切换 B&O 音效：" + label);
+            });
+        });
     }
 
     private void openSettingsAction(String action) {
@@ -443,22 +627,22 @@ public class MainActivity extends Activity {
             }
             int pct = (level >= 0 && scale > 0) ? (level * 100 / scale) : -1;
             String stLabel;
-            int stColor = 0xFF38BDF8;
+            int powerColor = 0xFF38BDF8;
             if (status == BatteryManager.BATTERY_STATUS_CHARGING) {
                 stLabel = "充电中";
-                stColor = 0xFF4ADE80;
+                powerColor = 0xFF4ADE80;
             } else if (status == BatteryManager.BATTERY_STATUS_FULL) {
                 stLabel = "已充满";
-                stColor = 0xFF4ADE80;
+                powerColor = 0xFF4ADE80;
             } else if (status == BatteryManager.BATTERY_STATUS_NOT_CHARGING) {
-                stLabel = "已暂停充电（80%保护）";
-                stColor = 0xFFFACC15;
+                stLabel = "80% 护电池暂停";
+                powerColor = 0xFFFACC15;
             } else {
                 stLabel = "放电中";
             }
 
-            StringBuilder batSb = new StringBuilder();
-            batSb.append("电池：").append(pct >= 0 ? (pct + "%") : "-").append("（").append(stLabel).append("）");
+            String wattsStr = "- W";
+            String batSub = (voltageMv > 0 ? String.format(Locale.US, "%.2f V", voltageMv / 1000.0) : "- V");
             if (bm != null) {
                 int curRaw = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
                 if (curRaw != Integer.MIN_VALUE && curRaw != 0 && voltageMv > 0) {
@@ -466,18 +650,20 @@ public class MainActivity extends Activity {
                             ? (Math.abs((double) curRaw) / 1_000_000.0)
                             : (Math.abs((double) curRaw) / 1_000.0);
                     double watts = amps * (voltageMv / 1000.0);
-                    batSb.append(String.format(Locale.US, " · %.1f W", watts));
-                }
-                if (voltageMv > 0) {
-                    batSb.append(String.format(Locale.US, " · %.2f V", voltageMv / 1000.0));
+                    wattsStr = String.format(Locale.US, "%.1f W", watts);
                 }
                 int counterUah = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
                 if (counterUah > 0) {
-                    batSb.append(String.format(Locale.US, " · 余量 %d mAh", counterUah / 1000));
+                    batSub += String.format(Locale.US, " · %d mAh", counterUah / 1000);
                 }
             }
-            tvHwBattery.setText(batSb.toString());
-            tvHwBattery.setTextColor(stColor);
+            tvTilePowerVal.setText(wattsStr);
+            tvTilePowerVal.setTextColor(powerColor);
+            tvTilePowerSub.setText(stLabel);
+
+            tvTileBatVal.setText(pct >= 0 ? (pct + "%") : "-%");
+            tvTileBatVal.setTextColor(pct >= 0 && pct <= 20 ? 0xFFEF4444 : 0xFF4ADE80);
+            tvTileBatSub.setText(batSub);
 
             float hz = 60.0f;
             Display disp = getDisplay();
@@ -486,20 +672,31 @@ public class MainActivity extends Activity {
             }
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
             boolean saver = pm != null && pm.isPowerSaveMode();
-            String thermal = "正常";
+            String thermal = "温控正常";
             if (pm != null) {
                 int th = pm.getCurrentThermalStatus();
                 if (th >= PowerManager.THERMAL_STATUS_SEVERE) {
-                    thermal = "偏热";
+                    thermal = "温度偏高";
                 } else if (th >= PowerManager.THERMAL_STATUS_MODERATE) {
                     thermal = "温热";
                 } else if (th >= PowerManager.THERMAL_STATUS_LIGHT) {
                     thermal = "微温";
                 }
             }
-            String modeStr = saver ? "省电模式（8核E核）" : "自适应省电平衡";
-            tvHwSystem.setText(String.format(Locale.US,
-                    "屏幕：%.0f Hz · 调度：%s · 温控：%s", hz, modeStr, thermal));
+            tvTileDispVal.setText(String.format(Locale.US, "%.0f Hz", hz));
+            tvTileDispSub.setText(thermal);
+
+            String memStr = "";
+            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            if (am != null) {
+                ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+                am.getMemoryInfo(mi);
+                double totalGb = mi.totalMem / 1073741824.0;
+                double usedGb = (mi.totalMem - mi.availMem) / 1073741824.0;
+                memStr = String.format(Locale.US, "内存：%.1f / %.1f GB · ", usedGb, totalGb);
+            }
+            String modeStr = saver ? "省电模式（8核 E 核）" : "自适应省电平衡";
+            tvHwMemMode.setText(memStr + "调度：" + modeStr);
         } catch (Throwable ignored) {}
     }
 
@@ -575,6 +772,7 @@ public class MainActivity extends Activity {
 
     private void checkGithubRelease() {
         String repo = etRepo.getText().toString().trim();
+        if (repo.isEmpty()) repo = DEFAULT_REPO;
         String mirror = etMirror.getText().toString().trim();
         if (repo.startsWith("https://github.com/")) {
             repo = repo.substring("https://github.com/".length());
@@ -588,12 +786,56 @@ public class MainActivity extends Activity {
 
         final String finalRepo = repo;
         final String finalMirror = mirror;
+        final String pref = finalMirror.isEmpty() ? "" : (finalMirror.endsWith("/") ? finalMirror : (finalMirror + "/"));
         btnCheckGithub.setEnabled(false);
-        tvReleaseInfo.setText("正在向 GitHub 查询 " + finalRepo + " 最新 Release...");
+        tvReleaseInfo.setText("正在检查新版本（直连 manifest.json，免 API 限流）...");
         tvReleaseInfo.setTextColor(0xFF38BDF8);
         releaseAssetsBox.removeAllViews();
 
         bg.execute(() -> {
+            // Primary path: fetch releases/latest/download/manifest.json (zero GitHub API 403 rate limit!)
+            try {
+                String manifestUrl = pref + "https://github.com/" + finalRepo + "/releases/latest/download/manifest.json";
+                HttpURLConnection c = openDownloadUrl(manifestUrl);
+                String body;
+                try (InputStream in = c.getInputStream()) {
+                    body = readAll(in);
+                } finally {
+                    c.disconnect();
+                }
+                JSONObject m = new JSONObject(body);
+                String tag = m.optString("build_id", "");
+                String desc = m.optString("description", "");
+                String builtAt = m.optString("built_at_utc", "");
+                JSONArray pkgs = m.optJSONArray("packages");
+
+                ui.post(() -> {
+                    btnCheckGithub.setEnabled(true);
+                    boolean isSame = !lastInstalledBuild.isEmpty() && (lastInstalledBuild.equals(tag) || lastInstalledBuild.equals(tag + "-delta"));
+                    String statusTag = isSame ? "（已是最新）" : "（发现新版本）";
+                    tvUpdateSummary.setText("最新：" + tag + " " + statusTag);
+                    tvReleaseInfo.setText("最新版本：" + tag + " " + statusTag + "\n构建时间：" + builtAt + (desc.isEmpty() ? "" : ("\n说明：" + desc)));
+                    tvReleaseInfo.setTextColor(isSame ? 0xFF94A3B8 : 0xFF86EFAC);
+
+                    releaseAssetsBox.removeAllViews();
+                    if (pkgs == null || pkgs.length() == 0) {
+                        makeInfoText(releaseAssetsBox, "未在 manifest.json 中找到 .gota 更新包。", 0xFFF59E0B);
+                        return;
+                    }
+                    for (int i = 0; i < pkgs.length(); i++) {
+                        JSONObject p = pkgs.optJSONObject(i);
+                        if (p == null) continue;
+                        String pname = p.optString("name");
+                        long psize = p.optLong("size");
+                        String dlUrl = pref + "https://github.com/" + finalRepo + "/releases/download/" + tag + "/" + pname;
+                        addAssetRow(pname, psize, Collections.singletonList(dlUrl), Collections.singletonList(pname));
+                    }
+                });
+                return;
+            } catch (Exception ignored) {
+                // Fall back to GitHub REST API only if manifest.json is missing
+            }
+
             try {
                 String apiUrl = "https://api.github.com/repos/" + finalRepo + "/releases/latest";
                 String resp = httpGetString(apiUrl, 15000);
@@ -623,7 +865,8 @@ public class MainActivity extends Activity {
                 ui.post(() -> {
                     btnCheckGithub.setEnabled(true);
                     boolean isSame = !lastInstalledBuild.isEmpty() && lastInstalledBuild.equals(tag);
-                    String statusTag = isSame ? "（本机已是此版本）" : "（可更新）";
+                    String statusTag = isSame ? "（已是最新）" : "（发现新版本）";
+                    tvUpdateSummary.setText("最新：" + tag + " " + statusTag);
                     StringBuilder sb = new StringBuilder();
                     sb.append("最新版本：").append(name).append(" [").append(tag).append("] ").append(statusTag).append("\n");
                     sb.append("发布时间：").append(pub);
@@ -639,7 +882,6 @@ public class MainActivity extends Activity {
                         makeInfoText(releaseAssetsBox, "该 Release 中未找到 .gota 更新包。", 0xFFF59E0B);
                         return;
                     }
-                    String pref = finalMirror.isEmpty() ? "" : (finalMirror.endsWith("/") ? finalMirror : (finalMirror + "/"));
                     for (JSONObject a : gotas) {
                         String aname = a.optString("name");
                         long asize = a.optLong("size");
@@ -663,7 +905,7 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 ui.post(() -> {
                     btnCheckGithub.setEnabled(true);
-                    tvReleaseInfo.setText("检查更新失败：" + e.getMessage() + "\n（请确认仓库已公开且已发布 Release，或检查网络/代理）");
+                    tvReleaseInfo.setText("检查新版本失败：" + e.getMessage() + "\n（可尝试填入镜像前缀如 https://ghfast.top/ 或检查网络）");
                     tvReleaseInfo.setTextColor(0xFFEF4444);
                 });
             }
