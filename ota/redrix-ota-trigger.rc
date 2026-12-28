@@ -116,3 +116,18 @@ on property:persist.redrix.power.mode=performance
     write /sys/devices/system/cpu/cpu9/cpufreq/energy_performance_preference balance_power
     write /sys/devices/system/cpu/cpu10/cpufreq/energy_performance_preference balance_power
     write /sys/devices/system/cpu/cpu11/cpufreq/energy_performance_preference balance_power
+
+# On-demand hardware CTM display color preset applier (BOE0A76)
+service redrix_color_apply /system_ext/bin/redrix_color_apply.sh
+    class main
+    user root
+    group system
+    seclabel u:r:redrix_color_apply:s0
+    oneshot
+    disabled
+
+on property:sys.boot_completed=1
+    start redrix_color_apply
+
+on property:persist.redrix.display.color=*
+    start redrix_color_apply

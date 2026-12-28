@@ -64,6 +64,7 @@ public class MainActivity extends Activity {
     private static final String KEY_AUDIO_PRESET = "audio_preset";
     private static final String KEY_POWER_MODE = "power_mode";
     private static final String KEY_TOUCHPAD_FORCE = "touchpad_force";
+    private static final String KEY_DISPLAY_COLOR = "display_color";
     private static final String DEFAULT_REPO = "1036664317/redrix-gbos";
     private static final int REQ_PICK_GOTA = 1001;
 
@@ -89,6 +90,8 @@ public class MainActivity extends Activity {
     private String currentAudioPreset = "balanced";
     private Button btnTpLight, btnTpNormal, btnTpFirm;
     private String currentTouchpadForce = "light";
+    private Button btnColorSrgb, btnColorVivid, btnColorWarm, btnColorCinema;
+    private String currentDisplayColor = "srgb";
 
     private LinearLayout updateDetailBox;
     private Button btnToggleUpdate;
@@ -567,8 +570,25 @@ public class MainActivity extends Activity {
                 prefs.getString(KEY_AUDIO_PRESET, "balanced"));
         updateAudioPresetButtons();
 
+        // Second Bento Row: Haptic Touchpad Force + BOE0A76 Hardware Display Color (2-column on desktop)
+        LinearLayout bentoParent2 = root;
+        if (wide) {
+            LinearLayout bentoRow2 = new LinearLayout(this);
+            bentoRow2.setOrientation(LinearLayout.HORIZONTAL);
+            bentoRow2.setLayoutParams(new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            root.addView(bentoRow2);
+            bentoParent2 = bentoRow2;
+        }
+
         // Card 2C: Haptic Touchpad Force Preset
-        LinearLayout cTouchpad = makeCard(root, "压感触控板力度（重启生效）");
+        LinearLayout cTouchpad = makeCard(bentoParent2, "压感触控板力度（重启生效）");
+        if (wide) {
+            LinearLayout.LayoutParams clp4 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            clp4.bottomMargin = dp(12);
+            clp4.rightMargin = dp(6);
+            cTouchpad.setLayoutParams(clp4);
+        }
         LinearLayout tpRow = new LinearLayout(this);
         tpRow.setOrientation(LinearLayout.HORIZONTAL);
         tpRow.setBackground(roundBg(colSurfaceVar, 0, 22));
@@ -584,6 +604,31 @@ public class MainActivity extends Activity {
         currentTouchpadForce = getSystemProp("persist.redrix.touchpad.force",
                 prefs.getString(KEY_TOUCHPAD_FORCE, "light"));
         updateTouchpadButtons();
+
+        // Card 2D: BOE0A76 Hardware CTM Display Color Preset
+        LinearLayout cColor = makeCard(bentoParent2, "屏幕色彩");
+        if (wide) {
+            LinearLayout.LayoutParams clp5 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.35f);
+            clp5.bottomMargin = dp(12);
+            clp5.leftMargin = dp(6);
+            cColor.setLayoutParams(clp5);
+        }
+        LinearLayout colorRow = new LinearLayout(this);
+        colorRow.setOrientation(LinearLayout.HORIZONTAL);
+        colorRow.setBackground(roundBg(colSurfaceVar, 0, 22));
+        colorRow.setPadding(dp(4), dp(4), dp(4), dp(4));
+        colorRow.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        cColor.addView(colorRow);
+
+        btnColorSrgb = makeColorButton(colorRow, "原彩 sRGB", "srgb", false);
+        btnColorVivid = makeColorButton(colorRow, "通透鲜艳", "vivid", true);
+        btnColorWarm = makeColorButton(colorRow, "暖白 D65", "warm", true);
+        btnColorCinema = makeColorButton(colorRow, "影院浓郁", "cinema", true);
+
+        currentDisplayColor = getSystemProp("persist.redrix.display.color",
+                prefs.getString(KEY_DISPLAY_COLOR, "srgb"));
+        updateDisplayColorButtons();
 
         // Card 3: Staged OTA ready to install (auto-visible only when an update is ready)
         cardStaged = makeCard(root, "更新已就绪");
@@ -744,6 +789,43 @@ public class MainActivity extends Activity {
         prefs.edit().putString(KEY_TOUCHPAD_FORCE, key).apply();
         updateTouchpadButtons();
         bg.execute(() -> setSystemProp("persist.redrix.touchpad.force", key));
+    }
+
+    private Button makeColorButton(LinearLayout row, String label, String key, boolean leftGap) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextSize(13f);
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        b.setPadding(dp(4), dp(9), dp(4), dp(9));
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setStateListAnimator(null);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        if (leftGap) lp.leftMargin = dp(4);
+        b.setLayoutParams(lp);
+        b.setOnClickListener(v -> applyDisplayColor(key));
+        row.addView(b);
+        return b;
+    }
+
+    private void updateDisplayColorButtons() {
+        Button[] btns = {btnColorSrgb, btnColorVivid, btnColorWarm, btnColorCinema};
+        String[] keys = {"srgb", "vivid", "warm", "cinema"};
+        for (int i = 0; i < btns.length; i++) {
+            boolean active = keys[i].equals(currentDisplayColor);
+            btns[i].setBackground(roundBg(active ? colPrimary : Color.TRANSPARENT, 0, 20));
+            btns[i].setTextColor(active ? colOnPrimary : colOnSurfaceVar);
+        }
+    }
+
+    private void applyDisplayColor(String key) {
+        if (key.equals(currentDisplayColor)) return;
+        currentDisplayColor = key;
+        prefs.edit().putString(KEY_DISPLAY_COLOR, key).apply();
+        updateDisplayColorButtons();
+        bg.execute(() -> setSystemProp("persist.redrix.display.color", key));
     }
 
     private void updateAudioPresetButtons() {
