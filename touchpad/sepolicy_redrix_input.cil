@@ -4,6 +4,7 @@
 (typeattributeset file_type (redrix_input_data_file))
 (typeattributeset data_file_type (redrix_input_data_file))
 (allow system_server_202604 redrix_input_data_file (dir (search getattr open read)))
-(allow system_server_202604 redrix_input_data_file (file (read getattr open)))
+(allow system_server_202604 redrix_input_data_file (file (read getattr open map)))
 (allow init_202604 redrix_input_data_file (dir (create search getattr open read write add_name remove_name setattr relabelfrom relabelto)))
 (allow init_202604 redrix_input_data_file (file (create read write getattr open unlink setattr relabelfrom relabelto)))
+
