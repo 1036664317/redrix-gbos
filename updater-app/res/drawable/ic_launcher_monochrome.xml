@@ -4,12 +4,18 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Top toggle pill with right knob cutout -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M41,33 H67 A9,9 0 0,1 67,51 H41 A9,9 0 0,1 41,33 Z M66,36 A6,6 0 1,0 66,48 A6,6 0 1,0 66,36 Z" />
+    <!-- Bottom toggle pill outline + left solid knob -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="4.5"
-        android:pathData="M54,27 A27,27 0 1,1 53.99,27 Z" />
+        android:strokeWidth="3.5"
+        android:pathData="M41,58.75 H67 A7.25,7.25 0 0,1 67,73.25 H41 A7.25,7.25 0 0,1 41,58.75 Z" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M54,36 L68,51 L60,51 L60,69 L48,69 L48,51 L40,51 Z" />
+        android:pathData="M42,61.5 A4.5,4.5 0 1,1 41.99,61.5 Z" />
 </vector>

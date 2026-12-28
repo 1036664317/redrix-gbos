@@ -286,13 +286,17 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
     setfattr -n security.selinux -v "$BP_CTX" "$SYSEXT_PROP"
   fi
 
-  if ! grep -q "persist.redrix.audio.preset" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"; then
+  if ! grep -q "persist.redrix.power.mode" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"; then
     SPROP_CTX="$(getfattr -n security.selinux --only-values "$WORK/sysext_root/etc/selinux/system_ext_property_contexts")"
     if ! grep -q "redrix.ota.active" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"; then
       printf "\n# Redrix on-demand OTA trigger\nredrix.ota.active u:object_r:redrix_ota_ctrl_prop:s0 exact string\n" \
         >> "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
     fi
-    printf "persist.redrix.audio.preset u:object_r:redrix_ota_ctrl_prop:s0 exact string\n" \
+    if ! grep -q "persist.redrix.audio.preset" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"; then
+      printf "persist.redrix.audio.preset u:object_r:redrix_ota_ctrl_prop:s0 exact string\n" \
+        >> "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
+    fi
+    printf "persist.redrix.power.mode u:object_r:redrix_ota_ctrl_prop:s0 exact string\n" \
       >> "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
     setfattr -n security.selinux -v "$SPROP_CTX" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
   fi

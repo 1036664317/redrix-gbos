@@ -4,14 +4,21 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Outer accent ring inside Android 66dp adaptive safe zone -->
+    <!-- Material 3 Control Center dual-toggle emblem inside 66dp safe zone (30..78) -->
+    <!-- Top toggle track (active Google Blue pill) -->
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#38BDF8"
-        android:strokeWidth="4.5"
-        android:pathData="M54,27 A27,27 0 1,1 53.99,27 Z" />
-    <!-- Centered crisp upward update arrow -->
+        android:fillColor="#0B57D0"
+        android:pathData="M41,33 H67 A9,9 0 0,1 67,51 H41 A9,9 0 0,1 41,33 Z" />
+    <!-- Top toggle knob (right, active) -->
     <path
-        android:fillColor="#38BDF8"
-        android:pathData="M54,36 L68,51 L60,51 L60,69 L48,69 L48,51 L40,51 Z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M66,36 A6,6 0 1,1 65.99,36 Z" />
+    <!-- Bottom toggle track (tonal outline pill) -->
+    <path
+        android:fillColor="#A8C7FA"
+        android:pathData="M41,57 H67 A9,9 0 0,1 67,75 H41 A9,9 0 0,1 41,57 Z" />
+    <!-- Bottom toggle knob (left, secondary) -->
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M42,60 A6,6 0 1,1 41.99,60 Z" />
 </vector>
