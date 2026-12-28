@@ -66,10 +66,23 @@ on property:persist.redrix.touchpad.force=firm
     restorecon /data/vendor/input/Vendor_04f3_Product_323b.idc
 
 # 3-mode CPU power profile switcher (runs under u:r:init:s0 so it can read redrix_ota_ctrl_prop)
+# Also enforces hardware scaling_max_freq caps which PowerHAL never overwrites on touch/launch.
 on property:persist.redrix.power.mode=powersave
     setprop vendor.powerhal.socslider "low-power"
     write /dev/cpuctl/top-app/cpu.uclamp.min 0
     write /dev/cpuset/top-app/cpus 4-11
+    write /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq 1500000
+    write /sys/devices/system/cpu/cpu1/cpufreq/scaling_max_freq 1500000
+    write /sys/devices/system/cpu/cpu2/cpufreq/scaling_max_freq 1500000
+    write /sys/devices/system/cpu/cpu3/cpufreq/scaling_max_freq 1500000
+    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_max_freq 1800000
+    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_max_freq 1800000
+    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_max_freq 1800000
+    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_max_freq 1800000
+    write /sys/devices/system/cpu/cpu8/cpufreq/scaling_max_freq 1800000
+    write /sys/devices/system/cpu/cpu9/cpufreq/scaling_max_freq 1800000
+    write /sys/devices/system/cpu/cpu10/cpufreq/scaling_max_freq 1800000
+    write /sys/devices/system/cpu/cpu11/cpufreq/scaling_max_freq 1800000
     write /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference power
     write /sys/devices/system/cpu/cpu1/cpufreq/energy_performance_preference power
     write /sys/devices/system/cpu/cpu2/cpufreq/energy_performance_preference power
@@ -87,6 +100,18 @@ on property:persist.redrix.power.mode=balanced
     setprop vendor.powerhal.socslider "balanced 5"
     write /dev/cpuctl/top-app/cpu.uclamp.min 0
     write /dev/cpuset/top-app/cpus 0-11
+    write /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq 3000000
+    write /sys/devices/system/cpu/cpu1/cpufreq/scaling_max_freq 3000000
+    write /sys/devices/system/cpu/cpu2/cpufreq/scaling_max_freq 3000000
+    write /sys/devices/system/cpu/cpu3/cpufreq/scaling_max_freq 3000000
+    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_max_freq 2600000
+    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_max_freq 2600000
+    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_max_freq 2600000
+    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_max_freq 2600000
+    write /sys/devices/system/cpu/cpu8/cpufreq/scaling_max_freq 2600000
+    write /sys/devices/system/cpu/cpu9/cpufreq/scaling_max_freq 2600000
+    write /sys/devices/system/cpu/cpu10/cpufreq/scaling_max_freq 2600000
+    write /sys/devices/system/cpu/cpu11/cpufreq/scaling_max_freq 2600000
     write /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference balance_power
     write /sys/devices/system/cpu/cpu1/cpufreq/energy_performance_preference balance_power
     write /sys/devices/system/cpu/cpu2/cpufreq/energy_performance_preference balance_power
@@ -104,6 +129,18 @@ on property:persist.redrix.power.mode=performance
     setprop vendor.powerhal.socslider "performance"
     write /dev/cpuctl/top-app/cpu.uclamp.min 40
     write /dev/cpuset/top-app/cpus 0-11
+    write /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq 4400000
+    write /sys/devices/system/cpu/cpu1/cpufreq/scaling_max_freq 4400000
+    write /sys/devices/system/cpu/cpu2/cpufreq/scaling_max_freq 4400000
+    write /sys/devices/system/cpu/cpu3/cpufreq/scaling_max_freq 4400000
+    write /sys/devices/system/cpu/cpu4/cpufreq/scaling_max_freq 3300000
+    write /sys/devices/system/cpu/cpu5/cpufreq/scaling_max_freq 3300000
+    write /sys/devices/system/cpu/cpu6/cpufreq/scaling_max_freq 3300000
+    write /sys/devices/system/cpu/cpu7/cpufreq/scaling_max_freq 3300000
+    write /sys/devices/system/cpu/cpu8/cpufreq/scaling_max_freq 3300000
+    write /sys/devices/system/cpu/cpu9/cpufreq/scaling_max_freq 3300000
+    write /sys/devices/system/cpu/cpu10/cpufreq/scaling_max_freq 3300000
+    write /sys/devices/system/cpu/cpu11/cpufreq/scaling_max_freq 3300000
     write /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference balance_performance
     write /sys/devices/system/cpu/cpu1/cpufreq/energy_performance_preference balance_performance
     write /sys/devices/system/cpu/cpu2/cpufreq/energy_performance_preference balance_performance
