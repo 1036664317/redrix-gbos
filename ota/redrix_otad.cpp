@@ -28,6 +28,7 @@
 #include <atomic>
 #include <cctype>
 #include <cstring>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <sstream>
