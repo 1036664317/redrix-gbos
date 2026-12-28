@@ -1,5 +1,10 @@
 # Vendor-init kernel power, 16GB RAM, and Wi-Fi 6E TCP tuning for HP Elite Dragonfly Chromebook (redrix)
 # Runs under u:r:vendor_init:s0 which has SELinux permission to write swappiness, nmi_watchdog, and net sysctls.
+on init
+    # Enable Google desktop Profile Detection (auto VIDEO_PLAYBACK -> PROFILE_MEDIA_PLAYBACK and AC_CPU_BOOST)
+    setprop vendor.desktop.profile_detection.config "power/perf_policy.json"
+    setprop vendor.desktop.profile_detection.enabled 1
+
 on property:sys.boot_completed=1
     # Disable periodic NMI watchdog PMU interrupts to reduce idle CPU wakeups
     write /proc/sys/kernel/nmi_watchdog 0
