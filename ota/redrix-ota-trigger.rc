@@ -3,10 +3,6 @@ on property:redrix.ota.active=1
     setprop redrix.ota.active 0
     start vendor.redrix.otad
 
-# Sync physical EC keyboard backlight to OFF at boot so Android toggle state matches hardware
-on property:sys.boot_completed=1
-    write /sys/class/leds/chromeos::kbd_backlight/brightness 0
-
 # Seed B&O speaker DSP and ELAN2703 ForcePad IDC presets on boot
 on post-fs-data
     mkdir /data/vendor/audio 0775 audioserver audio

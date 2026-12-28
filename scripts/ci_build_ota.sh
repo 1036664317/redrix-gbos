@@ -233,6 +233,9 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
     printf "\n" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
     cat "$ROOT_DIR/touchpad/sepolicy_redrix_input.cil" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
     setfattr -n security.selinux -v "$CIL_CTX" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
+  elif ! grep -q "redrix_input_data_file (file (read getattr open map))" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"; then
+    printf "\n(allow system_server_202604 redrix_input_data_file (file (map)))\n" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
+    setfattr -n security.selinux -v "$CIL_CTX" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
   fi
 
   "$MKFS_EROFS" -zlz4hc,12 -C262144 -T0 "${MKFS_WORKERS[@]}" \
