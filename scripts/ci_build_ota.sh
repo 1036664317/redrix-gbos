@@ -247,6 +247,8 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
   cp "$OUT_DIR/RedrixUpdater.apk" "$WORK/sysext_root/priv-app/RedrixUpdater/RedrixUpdater.apk"
   chmod 0644 "$WORK/sysext_root/priv-app/RedrixUpdater/RedrixUpdater.apk"
   setfattr -n security.selinux -v "u:object_r:system_file:s0" "$WORK/sysext_root/priv-app/RedrixUpdater/RedrixUpdater.apk"
+  # Touch BOTH the directory and APK so Android PackageCacher invalidates stale cached manifest/icon
+  touch "$WORK/sysext_root/priv-app/RedrixUpdater" "$WORK/sysext_root/priv-app/RedrixUpdater/RedrixUpdater.apk"
 
   cp "$ROOT_DIR/ota/redrix-ota-trigger.rc" "$WORK/sysext_root/etc/init/redrix-ota-trigger.rc"
   chmod 0644 "$WORK/sysext_root/etc/init/redrix-ota-trigger.rc"
