@@ -1,0 +1,9 @@
+; Allow hal_audio_default (dras) to read /data/vendor/audio/dsp.ini preset file
+(type redrix_audio_data_file)
+(roletype object_r redrix_audio_data_file)
+(typeattributeset file_type (redrix_audio_data_file))
+(typeattributeset data_file_type (redrix_audio_data_file))
+(allow hal_audio_default redrix_audio_data_file (dir (search getattr open read)))
+(allow hal_audio_default redrix_audio_data_file (file (read getattr open)))
+(allow init_202604 redrix_audio_data_file (dir (create search getattr open read write add_name remove_name setattr relabelfrom relabelto)))
+(allow init_202604 redrix_audio_data_file (file (create read write getattr open unlink setattr relabelfrom relabelto)))

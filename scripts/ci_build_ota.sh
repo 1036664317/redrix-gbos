@@ -206,9 +206,18 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
     printf "\n/vendor/bin/redrix_otad u:object_r:redrix_otad_exec:s0\n" >> "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
     setfattr -n security.selinux -v "$FC_CTX" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
   fi
+  if ! grep -q "redrix_audio_data_file" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"; then
+    printf "\n/data/vendor/audio(/.*)? u:object_r:redrix_audio_data_file:s0\n" >> "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
+    setfattr -n security.selinux -v "$FC_CTX" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
+  fi
   if ! grep -q "(type redrix_otad)" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"; then
     printf "\n" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
     cat "$ROOT_DIR/ota/sepolicy_redrix_otad.cil" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
+    setfattr -n security.selinux -v "$CIL_CTX" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
+  fi
+  if ! grep -q "(type redrix_audio_data_file)" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"; then
+    printf "\n" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
+    cat "$ROOT_DIR/audio/sepolicy_redrix_audio.cil" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
     setfattr -n security.selinux -v "$CIL_CTX" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
   fi
 

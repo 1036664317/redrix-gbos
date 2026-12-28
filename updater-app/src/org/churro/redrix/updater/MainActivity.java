@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -26,6 +27,7 @@ import android.util.TypedValue;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.View;
+import android.view.Window;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -72,11 +74,13 @@ public class MainActivity extends Activity {
     private volatile boolean daemonWaking = false;
     private String lastInstalledBuild = "";
 
+    private int colBg, colSurface, colSurfaceVar, colOnSurface, colOnSurfaceVar;
+    private int colPrimary, colOnPrimary, colTonal, colOnTonal, colAccentGreen, colAccentWarn, colError;
+
     private TextView tvTilePowerVal, tvTilePowerSub;
     private TextView tvTileBatVal, tvTileBatSub;
     private TextView tvTileDispVal, tvTileDispSub;
     private TextView tvHwMemMode;
-    private TextView tvAudioStatus;
     private Button btnAudioBalanced, btnAudioStock, btnAudioVocal, btnAudioCinema;
     private String currentAudioPreset = "balanced";
 
@@ -104,9 +108,43 @@ public class MainActivity extends Activity {
         }
     };
 
+    private void initMaterial3Colors() {
+        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        if (dark) {
+            colBg = getColor(android.R.color.system_neutral1_900);
+            colSurface = getColor(android.R.color.system_neutral1_800);
+            colSurfaceVar = getColor(android.R.color.system_neutral1_700);
+            colOnSurface = getColor(android.R.color.system_neutral1_50);
+            colOnSurfaceVar = getColor(android.R.color.system_neutral1_300);
+            colPrimary = getColor(android.R.color.system_accent1_200);
+            colOnPrimary = getColor(android.R.color.system_accent1_900);
+            colTonal = getColor(android.R.color.system_accent2_700);
+            colOnTonal = getColor(android.R.color.system_accent2_100);
+            colAccentGreen = 0xFF81C784;
+            colAccentWarn = 0xFFFFD54F;
+            colError = 0xFFF2B8B5;
+        } else {
+            colBg = getColor(android.R.color.system_neutral1_50);
+            colSurface = getColor(android.R.color.system_neutral1_0);
+            colSurfaceVar = getColor(android.R.color.system_neutral1_100);
+            colOnSurface = getColor(android.R.color.system_neutral1_900);
+            colOnSurfaceVar = getColor(android.R.color.system_neutral1_600);
+            colPrimary = getColor(android.R.color.system_accent1_600);
+            colOnPrimary = getColor(android.R.color.system_neutral1_0);
+            colTonal = getColor(android.R.color.system_accent2_100);
+            colOnTonal = getColor(android.R.color.system_accent2_800);
+            colAccentGreen = 0xFF1B873F;
+            colAccentWarn = 0xFFB26A00;
+            colError = 0xFFB3261E;
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        initMaterial3Colors();
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         buildUi();
         refreshHardwareDashboard();
@@ -226,23 +264,25 @@ public class MainActivity extends Activity {
     private LinearLayout makeCard(LinearLayout parent, String title) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(roundBg(0xFF1E293B, 0xFF334155, 14));
-        card.setPadding(dp(18), dp(16), dp(18), dp(16));
+        card.setBackground(roundBg(colSurface, 0, 24));
+        card.setPadding(dp(20), dp(18), dp(20), dp(18));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(14);
         card.setLayoutParams(lp);
 
-        TextView tv = new TextView(this);
-        tv.setText(title);
-        tv.setTextColor(0xFFF8FAFC);
-        tv.setTextSize(16);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        tlp.bottomMargin = dp(10);
-        tv.setLayoutParams(tlp);
-        card.addView(tv);
+        if (title != null && !title.isEmpty()) {
+            TextView tv = new TextView(this);
+            tv.setText(title);
+            tv.setTextColor(colOnSurface);
+            tv.setTextSize(15);
+            tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            tlp.bottomMargin = dp(12);
+            tv.setLayoutParams(tlp);
+            card.addView(tv);
+        }
 
         parent.addView(card);
         return card;
@@ -268,11 +308,11 @@ public class MainActivity extends Activity {
         et.setText(value);
         et.setSingleLine(true);
         et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        et.setTextColor(0xFFF1F5F9);
-        et.setHintTextColor(0xFF64748B);
+        et.setTextColor(colOnSurface);
+        et.setHintTextColor(colOnSurfaceVar);
         et.setTextSize(14);
-        et.setBackground(roundBg(0xFF0F172A, 0xFF475569, 8));
-        et.setPadding(dp(12), dp(10), dp(12), dp(10));
+        et.setBackground(roundBg(colSurfaceVar, 0, 14));
+        et.setPadding(dp(14), dp(10), dp(14), dp(10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(10);
@@ -285,26 +325,28 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(text);
         b.setAllCaps(false);
+        b.setStateListAnimator(null);
         b.setTextColor(fgColor);
         b.setTextSize(14);
-        b.setTypeface(Typeface.DEFAULT_BOLD);
-        b.setBackground(roundBg(bgColor, 0, 8));
-        b.setPadding(dp(16), dp(10), dp(16), dp(10));
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        b.setBackground(roundBg(bgColor, 0, 20));
+        b.setPadding(dp(18), dp(10), dp(18), dp(10));
+        b.setMinHeight(dp(40));
         return b;
     }
 
     private LinearLayout makeMetricTile(LinearLayout row, String label, boolean addLeftMargin) {
         LinearLayout tile = new LinearLayout(this);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setBackground(roundBg(0xFF0F172A, 0xFF334155, 12));
-        tile.setPadding(dp(14), dp(12), dp(14), dp(12));
+        tile.setBackground(roundBg(colSurfaceVar, 0, 18));
+        tile.setPadding(dp(16), dp(14), dp(16), dp(14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         if (addLeftMargin) lp.leftMargin = dp(10);
         tile.setLayoutParams(lp);
 
         TextView tvLbl = new TextView(this);
         tvLbl.setText(label);
-        tvLbl.setTextColor(0xFF94A3B8);
+        tvLbl.setTextColor(colOnSurfaceVar);
         tvLbl.setTextSize(12);
         tile.addView(tvLbl);
 
@@ -316,8 +358,8 @@ public class MainActivity extends Activity {
         TextView tv = new TextView(this);
         tv.setText(initVal);
         tv.setTextColor(color);
-        tv.setTextSize(22);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
+        tv.setTextSize(24);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(4);
@@ -329,7 +371,7 @@ public class MainActivity extends Activity {
     private TextView addMetricSubValue(LinearLayout tile, String initSub) {
         TextView tv = new TextView(this);
         tv.setText(initSub);
-        tv.setTextColor(0xFFCBD5E1);
+        tv.setTextColor(colOnSurfaceVar);
         tv.setTextSize(12);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -340,55 +382,48 @@ public class MainActivity extends Activity {
     }
 
     private Button makePresetButton(LinearLayout row, String label, String key, boolean addLeftMargin) {
-        Button b = makeButton(label, 0xFF0F172A, 0xFFCBD5E1);
+        Button b = makeButton(label, Color.TRANSPARENT, colOnSurfaceVar);
         b.setTextSize(13.5f);
         b.setPadding(dp(8), dp(10), dp(8), dp(10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        if (addLeftMargin) lp.leftMargin = dp(8);
+        if (addLeftMargin) lp.leftMargin = dp(4);
         b.setLayoutParams(lp);
-        b.setOnClickListener(v -> applyAudioPreset(key, label));
+        b.setOnClickListener(v -> applyAudioPreset(key));
         row.addView(b);
         return b;
     }
 
     private void buildUi() {
         ScrollView sv = new ScrollView(this);
-        sv.setBackgroundColor(0xFF0F172A);
+        sv.setBackgroundColor(colBg);
         sv.setFillViewport(true);
 
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.setGravity(Gravity.CENTER_HORIZONTAL);
-        outer.setPadding(dp(20), dp(24), dp(20), dp(32));
+        outer.setPadding(dp(24), dp(28), dp(24), dp(32));
         sv.addView(outer);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int maxW = Math.min(getResources().getDisplayMetrics().widthPixels - dp(40), dp(820));
+        int maxW = Math.min(getResources().getDisplayMetrics().widthPixels - dp(48), dp(760));
         root.setLayoutParams(new LinearLayout.LayoutParams(
                 Math.max(maxW, dp(320)), LinearLayout.LayoutParams.WRAP_CONTENT));
         outer.addView(root);
 
         TextView title = new TextView(this);
         title.setText("Redrix 控制中心");
-        title.setTextColor(0xFFF8FAFC);
-        title.setTextSize(26);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setTextColor(colOnSurface);
+        title.setTextSize(28);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.bottomMargin = dp(18);
+        title.setLayoutParams(tlp);
         root.addView(title);
 
-        TextView sub = new TextView(this);
-        sub.setText("HP Elite Dragonfly Chromebook (redrix) · 0 后台常驻 · 硬件仪表盘与音频调校");
-        sub.setTextColor(0xFF94A3B8);
-        sub.setTextSize(13);
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        slp.topMargin = dp(4);
-        slp.bottomMargin = dp(18);
-        sub.setLayoutParams(slp);
-        root.addView(sub);
-
-        // Card 1: Hero Live Hardware Dashboard (zero background daemon; refreshes only while open)
-        LinearLayout cHw = makeCard(root, "实时硬件仪表盘");
+        // Card 1: Hardware Dashboard (Material 3 tonal surface)
+        LinearLayout cHw = makeCard(root, "硬件状态");
         LinearLayout metricRow = new LinearLayout(this);
         metricRow.setOrientation(LinearLayout.HORIZONTAL);
         metricRow.setLayoutParams(new LinearLayout.LayoutParams(
@@ -396,20 +431,20 @@ public class MainActivity extends Activity {
         cHw.addView(metricRow);
 
         LinearLayout tPower = makeMetricTile(metricRow, "实时功率", false);
-        tvTilePowerVal = addMetricBigValue(tPower, "- W", 0xFF38BDF8);
-        tvTilePowerSub = addMetricSubValue(tPower, "读取中...");
+        tvTilePowerVal = addMetricBigValue(tPower, "- W", colPrimary);
+        tvTilePowerSub = addMetricSubValue(tPower, "-");
 
         LinearLayout tBat = makeMetricTile(metricRow, "电池电量", true);
-        tvTileBatVal = addMetricBigValue(tBat, "-%", 0xFF4ADE80);
+        tvTileBatVal = addMetricBigValue(tBat, "-%", colAccentGreen);
         tvTileBatSub = addMetricSubValue(tBat, "- V · - mAh");
 
         LinearLayout tDisp = makeMetricTile(metricRow, "屏幕与温控", true);
-        tvTileDispVal = addMetricBigValue(tDisp, "60 Hz", 0xFFF8FAFC);
+        tvTileDispVal = addMetricBigValue(tDisp, "60 Hz", colOnSurface);
         tvTileDispSub = addMetricSubValue(tDisp, "温控正常");
 
-        tvHwMemMode = makeInfoText(cHw, "内存与调度：读取中...", 0xFFCBD5E1);
+        tvHwMemMode = makeInfoText(cHw, "内存：- · 调度：-", colOnSurfaceVar);
         LinearLayout.LayoutParams mlp = (LinearLayout.LayoutParams) tvHwMemMode.getLayoutParams();
-        mlp.topMargin = dp(12);
+        mlp.topMargin = dp(14);
         tvHwMemMode.setLayoutParams(mlp);
 
         LinearLayout hwBtns = new LinearLayout(this);
@@ -419,11 +454,11 @@ public class MainActivity extends Activity {
         hblp.topMargin = dp(10);
         hwBtns.setLayoutParams(hblp);
 
-        Button btnBatSettings = makeButton("电池 / 80%充电", 0xFF334155, 0xFFF8FAFC);
+        Button btnBatSettings = makeButton("电池与充电", colTonal, colOnTonal);
         btnBatSettings.setOnClickListener(v -> openSettingsAction(Intent.ACTION_POWER_USAGE_SUMMARY));
         hwBtns.addView(btnBatSettings);
 
-        Button btnSaverSettings = makeButton("省电模式", 0xFF334155, 0xFFF8FAFC);
+        Button btnSaverSettings = makeButton("省电模式", colTonal, colOnTonal);
         LinearLayout.LayoutParams bslp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         bslp.leftMargin = dp(8);
@@ -431,7 +466,7 @@ public class MainActivity extends Activity {
         btnSaverSettings.setOnClickListener(v -> openSettingsAction(Settings.ACTION_BATTERY_SAVER_SETTINGS));
         hwBtns.addView(btnSaverSettings);
 
-        Button btnDispSettings = makeButton("显示与亮度", 0xFF334155, 0xFFF8FAFC);
+        Button btnDispSettings = makeButton("显示与亮度", colTonal, colOnTonal);
         LinearLayout.LayoutParams bdlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         bdlp.leftMargin = dp(8);
@@ -440,10 +475,12 @@ public class MainActivity extends Activity {
         hwBtns.addView(btnDispSettings);
         cHw.addView(hwBtns);
 
-        // Card 2: B&O Quad-Speaker DSP Presets
-        LinearLayout cAudio = makeCard(root, "B&O 四扬声器音效预设");
+        // Card 2: B&O Speaker Sound Profile (M3 Segmented Pill Bar)
+        LinearLayout cAudio = makeCard(root, "扬声器音效");
         LinearLayout audioRow = new LinearLayout(this);
         audioRow.setOrientation(LinearLayout.HORIZONTAL);
+        audioRow.setBackground(roundBg(colSurfaceVar, 0, 24));
+        audioRow.setPadding(dp(4), dp(4), dp(4), dp(4));
         audioRow.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         cAudio.addView(audioRow);
@@ -453,19 +490,14 @@ public class MainActivity extends Activity {
         btnAudioVocal = makePresetButton(audioRow, "人声清晰", "vocal", true);
         btnAudioCinema = makePresetButton(audioRow, "电影澎湃", "cinema", true);
 
-        tvAudioStatus = makeInfoText(cAudio, "当前预设：均衡通透（走底层 dras DSP · 重启自动记住）", 0xFF94A3B8);
-        LinearLayout.LayoutParams alp = (LinearLayout.LayoutParams) tvAudioStatus.getLayoutParams();
-        alp.topMargin = dp(10);
-        tvAudioStatus.setLayoutParams(alp);
-
         currentAudioPreset = getSystemProp("persist.redrix.audio.preset",
                 prefs.getString(KEY_AUDIO_PRESET, "balanced"));
         updateAudioPresetButtons();
 
         // Card 3: Staged OTA ready to install (auto-visible only when an update is ready)
-        cardStaged = makeCard(root, "待重启安装的更新包（已通过 SSD 回读校验）");
+        cardStaged = makeCard(root, "更新已就绪");
         cardStaged.setVisibility(View.GONE);
-        tvStagedSummary = makeInfoText(cardStaged, "", 0xFF86EFAC);
+        tvStagedSummary = makeInfoText(cardStaged, "", colAccentGreen);
         stagedEntriesBox = new LinearLayout(this);
         stagedEntriesBox.setOrientation(LinearLayout.VERTICAL);
         cardStaged.addView(stagedEntriesBox);
@@ -477,11 +509,11 @@ public class MainActivity extends Activity {
         sblp.topMargin = dp(12);
         stagedBtns.setLayoutParams(sblp);
 
-        btnReboot = makeButton("立即重启并无损安装", 0xFF22C55E, 0xFF0F172A);
+        btnReboot = makeButton("立即重启安装", colPrimary, colOnPrimary);
         btnReboot.setOnClickListener(v -> confirmAndReboot());
         stagedBtns.addView(btnReboot);
 
-        btnClear = makeButton("取消暂存", 0xFF475569, 0xFFFFFFFF);
+        btnClear = makeButton("取消", colTonal, colOnTonal);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         clp.leftMargin = dp(10);
@@ -491,7 +523,7 @@ public class MainActivity extends Activity {
         cardStaged.addView(stagedBtns);
 
         // Card 4: Compact Collapsible System Update Menu
-        LinearLayout cUpdate = makeCard(root, "系统更新");
+        LinearLayout cUpdate = makeCard(root, null);
         LinearLayout updTopRow = new LinearLayout(this);
         updTopRow.setOrientation(LinearLayout.HORIZONTAL);
         updTopRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -499,22 +531,33 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         cUpdate.addView(updTopRow);
 
-        tvUpdateSummary = new TextView(this);
-        tvUpdateSummary.setText("保留全部用户数据 · 支持无损增量 OTA");
-        tvUpdateSummary.setTextColor(0xFF94A3B8);
-        tvUpdateSummary.setTextSize(13);
-        tvUpdateSummary.setLayoutParams(new LinearLayout.LayoutParams(
+        LinearLayout updTitleCol = new LinearLayout(this);
+        updTitleCol.setOrientation(LinearLayout.VERTICAL);
+        updTitleCol.setLayoutParams(new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        updTopRow.addView(tvUpdateSummary);
+        updTopRow.addView(updTitleCol);
 
-        btnCheckGithub = makeButton("检查新版本", 0xFF38BDF8, 0xFF0F172A);
+        TextView tvUpdTitle = new TextView(this);
+        tvUpdTitle.setText("系统更新");
+        tvUpdTitle.setTextColor(colOnSurface);
+        tvUpdTitle.setTextSize(15);
+        tvUpdTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        updTitleCol.addView(tvUpdTitle);
+
+        tvUpdateSummary = new TextView(this);
+        tvUpdateSummary.setText("检查新版本与本地更新");
+        tvUpdateSummary.setTextColor(colOnSurfaceVar);
+        tvUpdateSummary.setTextSize(12.5f);
+        updTitleCol.addView(tvUpdateSummary);
+
+        btnCheckGithub = makeButton("检查新版本", colPrimary, colOnPrimary);
         btnCheckGithub.setOnClickListener(v -> {
             setUpdatePanelExpanded(true);
             checkGithubRelease();
         });
         updTopRow.addView(btnCheckGithub);
 
-        btnToggleUpdate = makeButton("展开", 0xFF334155, 0xFFF8FAFC);
+        btnToggleUpdate = makeButton("展开", colTonal, colOnTonal);
         LinearLayout.LayoutParams tglp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         tglp.leftMargin = dp(8);
@@ -528,22 +571,22 @@ public class MainActivity extends Activity {
         updateDetailBox.setVisibility(View.GONE);
         LinearLayout.LayoutParams udlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        udlp.topMargin = dp(12);
+        udlp.topMargin = dp(14);
         updateDetailBox.setLayoutParams(udlp);
         cUpdate.addView(updateDetailBox);
 
-        tvReleaseInfo = makeInfoText(updateDetailBox, "点击「检查新版本」直连获取最新 Release（不走限流 API）。", 0xFF94A3B8);
+        tvReleaseInfo = makeInfoText(updateDetailBox, "", colOnSurfaceVar);
         releaseAssetsBox = new LinearLayout(this);
         releaseAssetsBox.setOrientation(LinearLayout.VERTICAL);
         updateDetailBox.addView(releaseAssetsBox);
 
-        tvDaemonState = makeInfoText(updateDetailBox, "引擎状态：按需唤醒中...", 0xFF94A3B8);
+        tvDaemonState = makeInfoText(updateDetailBox, "", colOnSurfaceVar);
         LinearLayout.LayoutParams dslp = (LinearLayout.LayoutParams) tvDaemonState.getLayoutParams();
         dslp.topMargin = dp(10);
         tvDaemonState.setLayoutParams(dslp);
-        tvFingerprint = makeInfoText(updateDetailBox, "系统版本：-", 0xFF64748B);
-        tvLastResult = makeInfoText(updateDetailBox, "上次安装：-", 0xFF64748B);
-        tvProgressMsg = makeInfoText(updateDetailBox, "", 0xFF94A3B8);
+        tvFingerprint = makeInfoText(updateDetailBox, "系统版本：-", colOnSurfaceVar);
+        tvLastResult = makeInfoText(updateDetailBox, "上次安装：-", colOnSurfaceVar);
+        tvProgressMsg = makeInfoText(updateDetailBox, "", colOnSurfaceVar);
 
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progressBar.setMax(100);
@@ -551,16 +594,16 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(8));
         plp.topMargin = dp(4);
-        plp.bottomMargin = dp(10);
+        plp.bottomMargin = dp(12);
         progressBar.setLayoutParams(plp);
         updateDetailBox.addView(progressBar);
 
-        makeInfoText(updateDetailBox, "更新源仓库（owner/repo）：", 0xFF94A3B8);
+        makeInfoText(updateDetailBox, "更新源仓库", colOnSurfaceVar);
         etRepo = makeInput(updateDetailBox, DEFAULT_REPO, prefs.getString(KEY_REPO, DEFAULT_REPO));
-        makeInfoText(updateDetailBox, "下载镜像前缀（可选，留空直连）：", 0xFF94A3B8);
-        etMirror = makeInput(updateDetailBox, "例如：https://ghfast.top/（留空直连）", prefs.getString(KEY_MIRROR, ""));
+        makeInfoText(updateDetailBox, "镜像前缀（可选）", colOnSurfaceVar);
+        etMirror = makeInput(updateDetailBox, "留空直连，例如 https://ghfast.top/", prefs.getString(KEY_MIRROR, ""));
 
-        btnPickLocal = makeButton("选择本地 .gota 文件", 0xFF334155, 0xFFF8FAFC);
+        btnPickLocal = makeButton("选择本地 .gota 文件", colTonal, colOnTonal);
         btnPickLocal.setOnClickListener(v -> pickLocalGota());
         updateDetailBox.addView(btnPickLocal);
 
@@ -572,36 +615,22 @@ public class MainActivity extends Activity {
         btnToggleUpdate.setText(expand ? "收起" : "展开");
     }
 
-    private String presetDisplayName(String key) {
-        if ("stock".equals(key)) return "原厂 B&O";
-        if ("vocal".equals(key)) return "人声清晰";
-        if ("cinema".equals(key)) return "电影澎湃";
-        return "均衡通透";
-    }
-
     private void updateAudioPresetButtons() {
         Button[] btns = {btnAudioBalanced, btnAudioStock, btnAudioVocal, btnAudioCinema};
         String[] keys = {"balanced", "stock", "vocal", "cinema"};
         for (int i = 0; i < btns.length; i++) {
             boolean active = keys[i].equals(currentAudioPreset);
-            btns[i].setBackground(roundBg(active ? 0xFF38BDF8 : 0xFF0F172A, active ? 0 : 0xFF334155, 10));
-            btns[i].setTextColor(active ? 0xFF0F172A : 0xFFCBD5E1);
+            btns[i].setBackground(roundBg(active ? colPrimary : Color.TRANSPARENT, 0, 20));
+            btns[i].setTextColor(active ? colOnPrimary : colOnSurfaceVar);
         }
-        tvAudioStatus.setText("当前预设：" + presetDisplayName(currentAudioPreset) + "（底层 B&O DSP · 重启自动保留）");
     }
 
-    private void applyAudioPreset(String key, String label) {
+    private void applyAudioPreset(String key) {
+        if (key.equals(currentAudioPreset)) return;
         currentAudioPreset = key;
         prefs.edit().putString(KEY_AUDIO_PRESET, key).apply();
         updateAudioPresetButtons();
-        tvAudioStatus.setText("正在切换至「" + label + "」...");
-        bg.execute(() -> {
-            setSystemProp("persist.redrix.audio.preset", key);
-            ui.post(() -> {
-                tvAudioStatus.setText("当前预设：" + label + "（已切换并永久保存）");
-                toast("已切换 B&O 音效：" + label);
-            });
-        });
+        bg.execute(() -> setSystemProp("persist.redrix.audio.preset", key));
     }
 
     private void openSettingsAction(String action) {
@@ -627,16 +656,16 @@ public class MainActivity extends Activity {
             }
             int pct = (level >= 0 && scale > 0) ? (level * 100 / scale) : -1;
             String stLabel;
-            int powerColor = 0xFF38BDF8;
+            int powerColor = colPrimary;
             if (status == BatteryManager.BATTERY_STATUS_CHARGING) {
                 stLabel = "充电中";
-                powerColor = 0xFF4ADE80;
+                powerColor = colAccentGreen;
             } else if (status == BatteryManager.BATTERY_STATUS_FULL) {
                 stLabel = "已充满";
-                powerColor = 0xFF4ADE80;
+                powerColor = colAccentGreen;
             } else if (status == BatteryManager.BATTERY_STATUS_NOT_CHARGING) {
                 stLabel = "80% 护电池暂停";
-                powerColor = 0xFFFACC15;
+                powerColor = colAccentWarn;
             } else {
                 stLabel = "放电中";
             }
@@ -662,7 +691,7 @@ public class MainActivity extends Activity {
             tvTilePowerSub.setText(stLabel);
 
             tvTileBatVal.setText(pct >= 0 ? (pct + "%") : "-%");
-            tvTileBatVal.setTextColor(pct >= 0 && pct <= 20 ? 0xFFEF4444 : 0xFF4ADE80);
+            tvTileBatVal.setTextColor(pct >= 0 && pct <= 20 ? colError : colAccentGreen);
             tvTileBatSub.setText(batSub);
 
             float hz = 60.0f;
@@ -915,27 +944,27 @@ public class MainActivity extends Activity {
     private void addAssetRow(String label, long sizeBytes, List<String> downloadUrls, List<String> fileNames) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(roundBg(0xFF0F172A, 0xFF334155, 10));
-        box.setPadding(dp(12), dp(10), dp(12), dp(10));
+        box.setBackground(roundBg(colSurfaceVar, 0, 16));
+        box.setPadding(dp(14), dp(12), dp(14), dp(12));
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         blp.topMargin = dp(8);
         box.setLayoutParams(blp);
 
-        makeInfoText(box, String.format(Locale.US, "%s  (%.2f MiB)", label, sizeBytes / 1048576.0), 0xFFF8FAFC);
+        makeInfoText(box, String.format(Locale.US, "%s  (%.2f MiB)", label, sizeBytes / 1048576.0), colOnSurface);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rlp.topMargin = dp(6);
+        rlp.topMargin = dp(8);
         row.setLayoutParams(rlp);
 
-        Button btnInstall = makeButton("一键在线下载并更新", 0xFF22C55E, 0xFF0F172A);
+        Button btnInstall = makeButton("下载并更新", colPrimary, colOnPrimary);
         btnInstall.setOnClickListener(v -> streamUrlsToDaemon(label, downloadUrls, sizeBytes));
         row.addView(btnInstall);
 
-        Button btnSave = makeButton("仅下载到本地", 0xFF475569, 0xFFFFFFFF);
+        Button btnSave = makeButton("仅下载", colTonal, colOnTonal);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         slp.leftMargin = dp(10);
