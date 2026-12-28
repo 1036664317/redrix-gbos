@@ -92,7 +92,7 @@
         <luxThresholds>
             <point>
                 <lux>0</lux>
-                <timeout>1500</timeout>
+                <timeout>1000</timeout>
             </point>
             <point>
                 <lux>3001</lux>

@@ -11,7 +11,7 @@ service sound_card_init /apex/com.android.hardware.audio.desktop/bin/hw/dras.sou
 # right after playback stops (which cuts I2S clocks/bias and causes a loud speaker pop).
 # S0ix lid sleep still suspends all audio hardware cleanly.
 on property:sys.boot_completed=1
-    write /sys/bus/pci/devices/0000:00:1f.3/power/autosuspend_delay_ms 300000
+    write /sys/bus/pci/devices/0000:00:1f.3/power/autosuspend_delay_ms 30000
     write /sys/bus/i2c/devices/i2c-MX98390:00/power/control on
     write /sys/bus/i2c/devices/i2c-MX98390:01/power/control on
     write /sys/bus/i2c/devices/i2c-MX98390:02/power/control on
