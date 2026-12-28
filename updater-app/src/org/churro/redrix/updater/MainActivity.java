@@ -63,6 +63,7 @@ public class MainActivity extends Activity {
     private static final String KEY_MIRROR = "github_mirror";
     private static final String KEY_AUDIO_PRESET = "audio_preset";
     private static final String KEY_POWER_MODE = "power_mode";
+    private static final String KEY_TOUCHPAD_FORCE = "touchpad_force";
     private static final String DEFAULT_REPO = "1036664317/redrix-gbos";
     private static final int REQ_PICK_GOTA = 1001;
 
@@ -86,6 +87,8 @@ public class MainActivity extends Activity {
     private String currentPowerMode = "balanced";
     private Button btnAudioBalanced, btnAudioStock, btnAudioVocal, btnAudioCinema;
     private String currentAudioPreset = "balanced";
+    private Button btnTpLight, btnTpNormal, btnTpFirm;
+    private String currentTouchpadForce = "light";
 
     private LinearLayout updateDetailBox;
     private Button btnToggleUpdate;
@@ -396,6 +399,18 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    private Button makeTouchpadButton(LinearLayout row, String label, String key, boolean addLeftMargin) {
+        Button b = makeButton(label, Color.TRANSPARENT, colOnSurfaceVar);
+        b.setTextSize(13.5f);
+        b.setPadding(dp(8), dp(9), dp(8), dp(9));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        if (addLeftMargin) lp.leftMargin = dp(4);
+        b.setLayoutParams(lp);
+        b.setOnClickListener(v -> applyTouchpadForce(key));
+        row.addView(b);
+        return b;
+    }
+
     private Button makePresetButton(LinearLayout row, String label, String key, boolean addLeftMargin) {
         Button b = makeButton(label, Color.TRANSPARENT, colOnSurfaceVar);
         b.setTextSize(13.5f);
@@ -552,6 +567,24 @@ public class MainActivity extends Activity {
                 prefs.getString(KEY_AUDIO_PRESET, "balanced"));
         updateAudioPresetButtons();
 
+        // Card 2C: Haptic Touchpad Force Preset
+        LinearLayout cTouchpad = makeCard(root, "压感触控板力度（重启生效）");
+        LinearLayout tpRow = new LinearLayout(this);
+        tpRow.setOrientation(LinearLayout.HORIZONTAL);
+        tpRow.setBackground(roundBg(colSurfaceVar, 0, 22));
+        tpRow.setPadding(dp(4), dp(4), dp(4), dp(4));
+        tpRow.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        cTouchpad.addView(tpRow);
+
+        btnTpLight = makeTouchpadButton(tpRow, "轻脆", "light", false);
+        btnTpNormal = makeTouchpadButton(tpRow, "标准", "normal", true);
+        btnTpFirm = makeTouchpadButton(tpRow, "沉稳", "firm", true);
+
+        currentTouchpadForce = getSystemProp("persist.redrix.touchpad.force",
+                prefs.getString(KEY_TOUCHPAD_FORCE, "light"));
+        updateTouchpadButtons();
+
         // Card 3: Staged OTA ready to install (auto-visible only when an update is ready)
         cardStaged = makeCard(root, "更新已就绪");
         cardStaged.setVisibility(View.GONE);
@@ -689,7 +722,28 @@ public class MainActivity extends Activity {
         prefs.edit().putString(KEY_POWER_MODE, key).apply();
         updatePowerModeButtons();
         refreshHardwareDashboard();
-        bg.execute(() -> setSystemProp("persist.redrix.power.mode", key));
+        bg.execute(() -> {
+            setSystemProp("persist.redrix.power.mode", key);
+            RedrixWidgetProvider.refreshAllWidgets(getApplicationContext());
+        });
+    }
+
+    private void updateTouchpadButtons() {
+        Button[] btns = {btnTpLight, btnTpNormal, btnTpFirm};
+        String[] keys = {"light", "normal", "firm"};
+        for (int i = 0; i < btns.length; i++) {
+            boolean active = keys[i].equals(currentTouchpadForce);
+            btns[i].setBackground(roundBg(active ? colPrimary : Color.TRANSPARENT, 0, 18));
+            btns[i].setTextColor(active ? colOnPrimary : colOnSurfaceVar);
+        }
+    }
+
+    private void applyTouchpadForce(String key) {
+        if (key.equals(currentTouchpadForce)) return;
+        currentTouchpadForce = key;
+        prefs.edit().putString(KEY_TOUCHPAD_FORCE, key).apply();
+        updateTouchpadButtons();
+        bg.execute(() -> setSystemProp("persist.redrix.touchpad.force", key));
     }
 
     private void updateAudioPresetButtons() {
@@ -748,28 +802,45 @@ public class MainActivity extends Activity {
             }
 
             String wattsStr = "- W";
+            String powerSub = stLabel;
             String batSub = (voltageMv > 0 ? String.format(Locale.US, "%.2f V", voltageMv / 1000.0) : "- V");
             if (bm != null) {
                 int curRaw = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
+                int counterUah = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
                 if (curRaw != Integer.MIN_VALUE && curRaw != 0 && voltageMv > 0) {
                     double amps = Math.abs(curRaw) > 20000
                             ? (Math.abs((double) curRaw) / 1_000_000.0)
                             : (Math.abs((double) curRaw) / 1_000.0);
                     double watts = amps * (voltageMv / 1000.0);
                     wattsStr = String.format(Locale.US, "%.1f W", watts);
+                    if (status != BatteryManager.BATTERY_STATUS_CHARGING
+                            && status != BatteryManager.BATTERY_STATUS_FULL
+                            && status != BatteryManager.BATTERY_STATUS_NOT_CHARGING
+                            && counterUah > 0 && amps > 0.05) {
+                        double hrs = (counterUah / 1_000_000.0) / amps;
+                        if (hrs >= 1.0) {
+                            powerSub = String.format(Locale.US, "约 %.1f 小时", hrs);
+                        } else {
+                            powerSub = String.format(Locale.US, "约 %d 分钟", Math.max(1, (int) Math.round(hrs * 60.0)));
+                        }
+                    }
                 }
-                int counterUah = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
-                if (counterUah > 0) {
+                if (counterUah > 0 && pct >= 5) {
+                    double estFullMah = (counterUah / 1000.0) / (pct / 100.0);
+                    int healthPct = (int) Math.min(100, Math.round(estFullMah / 6500.0 * 100.0));
+                    batSub = String.format(Locale.US, "健康度 %d%% · %.2f V", healthPct, voltageMv / 1000.0);
+                } else if (counterUah > 0) {
                     batSub += String.format(Locale.US, " · %d mAh", counterUah / 1000);
                 }
             }
             tvTilePowerVal.setText(wattsStr);
             tvTilePowerVal.setTextColor(powerColor);
-            tvTilePowerSub.setText(stLabel);
+            tvTilePowerSub.setText(powerSub);
 
             tvTileBatVal.setText(pct >= 0 ? (pct + "%") : "-%");
             tvTileBatVal.setTextColor(pct >= 0 && pct <= 20 ? colError : colAccentGreen);
             tvTileBatSub.setText(batSub);
+            RedrixWidgetProvider.refreshAllWidgets(getApplicationContext());
 
             float hz = 60.0f;
             Display disp = getDisplay();

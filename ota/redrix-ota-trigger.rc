@@ -3,7 +3,7 @@ on property:redrix.ota.active=1
     setprop redrix.ota.active 0
     start vendor.redrix.otad
 
-# B&O quad-speaker DSP preset switcher (zero background daemon; symlinked from /vendor/etc/audio/sofrt5682/dsp.ini)
+# Seed B&O speaker DSP and ELAN2703 ForcePad IDC presets on boot
 on post-fs-data
     mkdir /data/vendor/audio 0775 audioserver audio
     copy /vendor/etc/audio/sofrt5682/dsp_balanced.ini /data/vendor/audio/dsp.ini
@@ -11,6 +11,13 @@ on post-fs-data
     chown audioserver audio /data/vendor/audio/dsp.ini
     restorecon /data/vendor/audio/dsp.ini
 
+    mkdir /data/vendor/input 0775 system system
+    copy /vendor/usr/idc/Vendor_04f3_Product_323b_light.idc /data/vendor/input/Vendor_04f3_Product_323b.idc
+    chmod 0644 /data/vendor/input/Vendor_04f3_Product_323b.idc
+    chown system system /data/vendor/input/Vendor_04f3_Product_323b.idc
+    restorecon /data/vendor/input/Vendor_04f3_Product_323b.idc
+
+# B&O quad-speaker DSP preset switcher
 on property:persist.redrix.audio.preset=balanced
     copy /vendor/etc/audio/sofrt5682/dsp_balanced.ini /data/vendor/audio/dsp.ini
     chmod 0644 /data/vendor/audio/dsp.ini
@@ -38,3 +45,74 @@ on property:persist.redrix.audio.preset=cinema
     chown audioserver audio /data/vendor/audio/dsp.ini
     restorecon /data/vendor/audio/dsp.ini
     restart audioserver
+
+# ELAN2703 Haptic ForcePad click-force preset switcher (applies on next boot)
+on property:persist.redrix.touchpad.force=light
+    copy /vendor/usr/idc/Vendor_04f3_Product_323b_light.idc /data/vendor/input/Vendor_04f3_Product_323b.idc
+    chmod 0644 /data/vendor/input/Vendor_04f3_Product_323b.idc
+    chown system system /data/vendor/input/Vendor_04f3_Product_323b.idc
+    restorecon /data/vendor/input/Vendor_04f3_Product_323b.idc
+
+on property:persist.redrix.touchpad.force=normal
+    copy /vendor/usr/idc/Vendor_04f3_Product_323b_normal.idc /data/vendor/input/Vendor_04f3_Product_323b.idc
+    chmod 0644 /data/vendor/input/Vendor_04f3_Product_323b.idc
+    chown system system /data/vendor/input/Vendor_04f3_Product_323b.idc
+    restorecon /data/vendor/input/Vendor_04f3_Product_323b.idc
+
+on property:persist.redrix.touchpad.force=firm
+    copy /vendor/usr/idc/Vendor_04f3_Product_323b_firm.idc /data/vendor/input/Vendor_04f3_Product_323b.idc
+    chmod 0644 /data/vendor/input/Vendor_04f3_Product_323b.idc
+    chown system system /data/vendor/input/Vendor_04f3_Product_323b.idc
+    restorecon /data/vendor/input/Vendor_04f3_Product_323b.idc
+
+# 3-mode CPU power profile switcher (runs under u:r:init:s0 so it can read redrix_ota_ctrl_prop)
+on property:persist.redrix.power.mode=powersave
+    setprop vendor.powerhal.socslider "low-power"
+    write /dev/cpuctl/top-app/cpu.uclamp.min 0
+    write /dev/cpuset/top-app/cpus 4-11
+    write /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu1/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu2/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu3/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu4/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu5/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu6/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu7/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu8/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu9/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu10/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu11/cpufreq/energy_performance_preference power
+
+on property:persist.redrix.power.mode=balanced
+    setprop vendor.powerhal.socslider "balanced 5"
+    write /dev/cpuctl/top-app/cpu.uclamp.min 0
+    write /dev/cpuset/top-app/cpus 0-11
+    write /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference balance_power
+    write /sys/devices/system/cpu/cpu1/cpufreq/energy_performance_preference balance_power
+    write /sys/devices/system/cpu/cpu2/cpufreq/energy_performance_preference balance_power
+    write /sys/devices/system/cpu/cpu3/cpufreq/energy_performance_preference balance_power
+    write /sys/devices/system/cpu/cpu4/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu5/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu6/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu7/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu8/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu9/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu10/cpufreq/energy_performance_preference power
+    write /sys/devices/system/cpu/cpu11/cpufreq/energy_performance_preference power
+
+on property:persist.redrix.power.mode=performance
+    setprop vendor.powerhal.socslider "performance"
+    write /dev/cpuctl/top-app/cpu.uclamp.min 40
+    write /dev/cpuset/top-app/cpus 0-11
+    write /sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference balance_performance
+    write /sys/devices/system/cpu/cpu1/cpufreq/energy_performance_preference balance_performance
+    write /sys/devices/system/cpu/cpu2/cpufreq/energy_performance_preference balance_performance
+    write /sys/devices/system/cpu/cpu3/cpufreq/energy_performance_preference balance_performance
+    write /sys/devices/system/cpu/cpu4/cpufreq/energy_performance_preference balance_power
+    write /sys/devices/system/cpu/cpu5/cpufreq/energy_performance_preference balance_power
+    write /sys/devices/system/cpu/cpu6/cpufreq/energy_performance_preference balance_power
+    write /sys/devices/system/cpu/cpu7/cpufreq/energy_performance_preference balance_power
+    write /sys/devices/system/cpu/cpu8/cpufreq/energy_performance_preference balance_power
+    write /sys/devices/system/cpu/cpu9/cpufreq/energy_performance_preference balance_power
+    write /sys/devices/system/cpu/cpu10/cpufreq/energy_performance_preference balance_power
+    write /sys/devices/system/cpu/cpu11/cpufreq/energy_performance_preference balance_power

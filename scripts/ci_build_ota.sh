@@ -126,9 +126,14 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   chmod 0644 "$WORK/vendor_root/etc/init/redrix-camera.rc"
   setfattr -n security.selinux -v "$RC_CTX" "$WORK/vendor_root/etc/init/redrix-camera.rc"
 
-  cp "$ROOT_DIR/touchpad/Vendor_04f3_Product_323b.idc" "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
-  chmod 0644 "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
-  setfattr -n security.selinux -v "$IDC_CTX" "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
+  for _tmode in light normal firm; do
+    cp "$ROOT_DIR/touchpad/Vendor_04f3_Product_323b_${_tmode}.idc" "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b_${_tmode}.idc"
+    chmod 0644 "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b_${_tmode}.idc"
+    setfattr -n security.selinux -v "$IDC_CTX" "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b_${_tmode}.idc"
+  done
+  rm -f "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
+  ln -s /data/vendor/input/Vendor_04f3_Product_323b.idc "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
+  setfattr -h -n security.selinux -v "$IDC_CTX" "$WORK/vendor_root/usr/idc/Vendor_04f3_Product_323b.idc"
 
   # Biased keyboard backlight curve (0,20,40,80,85,90,95,100%): default middle toggle lands in
   # the quiet >=80% PWM zone (no coil whine) while still allowing dimming down to 40%/20%/0%.
@@ -210,6 +215,10 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
     printf "\n/data/vendor/audio(/.*)? u:object_r:redrix_audio_data_file:s0\n" >> "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
     setfattr -n security.selinux -v "$FC_CTX" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
   fi
+  if ! grep -q "redrix_input_data_file" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"; then
+    printf "\n/data/vendor/input(/.*)? u:object_r:redrix_input_data_file:s0\n" >> "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
+    setfattr -n security.selinux -v "$FC_CTX" "$WORK/vendor_root/etc/selinux/vendor_file_contexts"
+  fi
   if ! grep -q "(type redrix_otad)" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"; then
     printf "\n" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
     cat "$ROOT_DIR/ota/sepolicy_redrix_otad.cil" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
@@ -218,6 +227,11 @@ if [[ -n "$BASE_VENDOR" && -f "$BASE_VENDOR" ]]; then
   if ! grep -q "(type redrix_audio_data_file)" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"; then
     printf "\n" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
     cat "$ROOT_DIR/audio/sepolicy_redrix_audio.cil" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
+    setfattr -n security.selinux -v "$CIL_CTX" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
+  fi
+  if ! grep -q "(type redrix_input_data_file)" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"; then
+    printf "\n" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
+    cat "$ROOT_DIR/touchpad/sepolicy_redrix_input.cil" >> "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
     setfattr -n security.selinux -v "$CIL_CTX" "$WORK/vendor_root/etc/selinux/vendor_sepolicy.cil"
   fi
 
@@ -286,7 +300,7 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
     setfattr -n security.selinux -v "$BP_CTX" "$SYSEXT_PROP"
   fi
 
-  if ! grep -q "persist.redrix.power.mode" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"; then
+  if ! grep -q "persist.redrix.touchpad.force" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"; then
     SPROP_CTX="$(getfattr -n security.selinux --only-values "$WORK/sysext_root/etc/selinux/system_ext_property_contexts")"
     if ! grep -q "redrix.ota.active" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"; then
       printf "\n# Redrix on-demand OTA trigger\nredrix.ota.active u:object_r:redrix_ota_ctrl_prop:s0 exact string\n" \
@@ -296,7 +310,11 @@ if [[ -n "$BASE_SYSEXT" && -f "$BASE_SYSEXT" ]]; then
       printf "persist.redrix.audio.preset u:object_r:redrix_ota_ctrl_prop:s0 exact string\n" \
         >> "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
     fi
-    printf "persist.redrix.power.mode u:object_r:redrix_ota_ctrl_prop:s0 exact string\n" \
+    if ! grep -q "persist.redrix.power.mode" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"; then
+      printf "persist.redrix.power.mode u:object_r:redrix_ota_ctrl_prop:s0 exact string\n" \
+        >> "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
+    fi
+    printf "persist.redrix.touchpad.force u:object_r:redrix_ota_ctrl_prop:s0 exact string\n" \
       >> "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
     setfattr -n security.selinux -v "$SPROP_CTX" "$WORK/sysext_root/etc/selinux/system_ext_property_contexts"
   fi

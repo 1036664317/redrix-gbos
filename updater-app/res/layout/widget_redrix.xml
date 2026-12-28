@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="18dp"
+    android:paddingEnd="14dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp">
+
+    <LinearLayout
+        android:id="@+id/widget_info_area"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_power_line"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="- W · -%"
+            android:textColor="@android:color/system_accent1_600"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_sub_line"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="Redrix 控制中心"
+            android:textColor="@android:color/system_neutral1_500"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_btn_mode"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:background="@drawable/widget_pill_bg"
+        android:gravity="center"
+        android:minWidth="68dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:text="平衡"
+        android:textColor="@android:color/system_neutral1_0"
+        android:textSize="13sp"
+        android:textStyle="bold" />
+</LinearLayout>

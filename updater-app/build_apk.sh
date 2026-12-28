@@ -1,5 +1,5 @@
 #!/bin/bash
-# Zero-Gradle builder for RedrixUpdater.apk ("Googlebook 更新").
+# Zero-Gradle builder for RedrixUpdater.apk (Redrix Control Center).
 # Works identically on local LXC host (evo_cnb prebuilts) AND GitHub Actions ($ANDROID_HOME).
 set -euo pipefail
 
@@ -44,7 +44,7 @@ mkdir -p "$WORK/res_flat" "$WORK/gen" "$WORK/classes" "$WORK/dex" "$(dirname "$O
 
 "$JAVAC" --release 11 -classpath "$ANDROID_JAR" -d "$WORK/classes" \
   "$WORK/gen/org/churro/redrix/updater/R.java" \
-  "$DIR/src/org/churro/redrix/updater/MainActivity.java"
+  "$DIR"/src/org/churro/redrix/updater/*.java
 
 "$D8" --min-api 35 --lib "$ANDROID_JAR" --output "$WORK/dex" $(find "$WORK/classes" -name '*.class')
 

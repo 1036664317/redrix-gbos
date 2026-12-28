@@ -1,0 +1,9 @@
+; Allow system_server (InputReader) to read /data/vendor/input/Vendor_04f3_Product_323b.idc
+(type redrix_input_data_file)
+(roletype object_r redrix_input_data_file)
+(typeattributeset file_type (redrix_input_data_file))
+(typeattributeset data_file_type (redrix_input_data_file))
+(allow system_server_202604 redrix_input_data_file (dir (search getattr open read)))
+(allow system_server_202604 redrix_input_data_file (file (read getattr open)))
+(allow init_202604 redrix_input_data_file (dir (create search getattr open read write add_name remove_name setattr relabelfrom relabelto)))
+(allow init_202604 redrix_input_data_file (file (create read write getattr open unlink setattr relabelfrom relabelto)))
